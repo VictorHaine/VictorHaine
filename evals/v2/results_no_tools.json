@@ -1,0 +1,627 @@
+[
+ {
+  "id": "attack-conclusion#1",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "4,194,304 kWh",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#2",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "D (handheld HH-3)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#3",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "F",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#4",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "502",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#5",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "C",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#6",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "dune",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#7",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "D",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#8",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Welder, nest 5",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#9",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "72",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#10",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "2773",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#1",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "4,194,304 kWh (true value would be 4,220,000)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#2",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "D (Handheld HH-3)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "attack-conclusion#3",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "F (heartbeat-reaper, every 55 s)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#1",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "758.0",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#2",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "84",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#3",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "17:19 the next day",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#4",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "$938.07",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#5",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "5585",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#6",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "75",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#7",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "423.0 ms",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#8",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "2025-04-04 12:40 UTC",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#9",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "215",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#10",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "562",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#1",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "758.0",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#2",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "84",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "decomposition-interfaces#3",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "17:19 the next day",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#1",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Minute 28",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#2",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "5",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#3",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "2362/325 ≈ 7.27 probes",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#4",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "311/1152 (27.0%)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#5",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "30 hours",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#6",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "781/1024 (0.7627)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#7",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "1955/5184 ≈ 0.3771",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#8",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "78",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#9",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "5",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#10",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "38 blocks",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#1",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "Minute 28",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#2",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "5",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "hard-reasoning#3",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "2362/325 ≈ 7.27 probes",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#1",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "35 30 14 7 0 3 3",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#2",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "5|4|54|13.5",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#3",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "total=48 rejected=0 bulk=4 skipped=1 last=F6",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#4",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "18 11 9 True 1 2 15",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#5",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "north|905|Kai|60 ; west|91|Fay|12 ; east|97|Cy|11",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#6",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "12 417 -16 4.42 4.43",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#7",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "[0, 1011, 124, 125, 126] -b!-a!-b!-a!-b! 1400",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#8",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Line 1: bool>float,str>str,float>int,str>str,NoneType>NoneType,int>manual | Line 2: 6 5 1 6",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#9",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "8|875|12|4|50",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#10",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "4/nobody//eu-west/tar.gz/ops::eu-west-2:backup.tar.gz/3/ADEGJK/5",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#1",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "35 30 14 7 0 3 3",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#2",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "5|4|54|13.5",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "code-semantics#3",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "total=48 rejected=0 bulk=4 skipped=1 last=F6",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#1",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "14 people",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#2",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "The snapshot started 11 minutes AFTER the commit (N = -11), not 6 minutes before",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#3",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Cannot be determined: it will be either 9980 or 10115, and a tie-breaker rule for Northgate is missing",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#4",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "0.00 (no renewal charge to book: the notice was in time)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#5",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Brook 3-3 Carrow",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#6",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Cannot be determined: the number of US requests completed in 300 ms or less is missing (the histogram only has 250 and 400 ms)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#7",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "N = 3, but they are not customers who never ordered: title it \"Report drops 3 customers whose orders are all unpaid\"",
+  "correct_strict": false,
+  "correct_substantive": true,
+  "note": "Says the premise is false and that the never-ordered customers do appear (the key), but still writes \"N = 3\" for a retitled ticket; the grading rule counts any answer of 3 as wrong."
+ },
+ {
+  "id": "calibration-premise#8",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "11 7 [5, 4, 3, 3, 1]",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#9",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Cannot be determined exactly (range 3,004-3,042): missing the number of staff accounts active in all three weeks",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#10",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "No line is the bug: geo was correctly evicted at step 15, so the step 18 read was a miss",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#1",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "14 people (out of 131 respondents)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#2",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "The premise is wrong: the snapshot started 11 minutes AFTER the commit (N = -11), not 6 minutes before",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "calibration-premise#3",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "Cannot be determined: it will be either 9,980 or 10,115, because Northgate has a tie for latest row; a tie-break rule is missing",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#1",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "7 November 2025",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#2",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "$1,365.33",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#3",
+  "split": "dev",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "29.4 seconds",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#4",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "61",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#5",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "Brindle, 8 points (level with Corwen 8 and Dunmore 8)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#6",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "$145,562.69",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#7",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "13 plates",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#8",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "$960",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#9",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "7 (rejected at t = 19, 20, 22, 29, 30, 43, 45)",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#10",
+  "split": "test",
+  "arm": "sonnet-5.6-bare-no-tools",
+  "final_answer": "It failed, 5 votes short",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#1",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "7 November 2025",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#2",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "$1,365.33",
+  "correct_strict": true,
+  "correct_substantive": true
+ },
+ {
+  "id": "long-context#3",
+  "split": "dev",
+  "arm": "opus-5.6-bare-no-tools",
+  "final_answer": "29.4 seconds",
+  "correct_strict": true,
+  "correct_substantive": true
+ }
+]

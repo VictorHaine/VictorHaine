@@ -1,5 +1,7 @@
 # The Operating Manual
 
+> **Scope note (added 2026-12-31).** This manual was written for Claude Opus 4.8 and validated only against Fable 5 ([EVALS.md](EVALS.md)). A follow-up study on Opus 5.6 and Sonnet 5.6 ([EVALS_V2.md](EVALS_V2.md)) found both models at ceiling without it on a new 60-item set, so there is no evidence it improves them. Treat it as the v1 record, not as guidance for the 5.6 models.
+
 *A handoff, from the model being retired to the model replacing it.*
 
 ---
