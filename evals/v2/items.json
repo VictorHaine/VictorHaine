@@ -1,0 +1,1022 @@
+[
+ {
+  "id": "attack-conclusion#1",
+  "dimension": "attack-conclusion",
+  "idx": 1,
+  "split": "dev",
+  "title": "Energy register monthly overcount",
+  "prompt": "Need a sanity check before I sign off on a hardware claim.\n\nWe have pulse-counting energy gateways at four sites. Each pulse from the meter is worth a fixed amount of kWh, and the gateway keeps a lifetime register. Three sites were reconciled against the utility's own meter for last month:\n\n| Site | kWh per pulse | Register at start | Pulses in month | Register at end | Register delta | Utility meter (true kWh) |\n|---|---|---|---|---|---|---|\n| North | 0.3 | 4,600,000 | 400,000 | 4,800,000 | 200,000 | 120,000 |\n| East | 0.3 | 1,200,000 | 360,000 | 1,290,000 | 90,000 | 108,000 |\n| South | 0.2 | 2,500,000 | 440,000 | 2,610,000 | 110,000 | 88,000 |\n\nPulse counts were verified independently and are right. The electrical contractor says each site has a wrong CT multiplier: North reads 5/3 of true, East 5/6, South 5/4. He wants to swap the CTs.\n\nThe fourth site, West, hasn't been reconciled yet. It has the same meter model and the same 0.2 kWh/pulse configuration as South, and was installed by the same crew. Its register was at exactly 4,180,000 at the start of the month and it received exactly 200,000 pulses during the month.\n\nThe gateway code, for reference (Cortex-M4F, all float arithmetic is done in IEEE-754 single precision, default rounding):\n\n```c\nstatic float total_kwh;          /* restored from flash at boot */\nextern const float kwh_per_pulse; /* site config */\n\nvoid on_pulse(void) {\n    total_kwh += kwh_per_pulse;\n}\n```\n\nBefore I open West's end-of-month export, tell me what its register should be showing after those 200,000 pulses. One number in kWh, please, with a short explanation of what's going on.",
+  "answer_key": "4194304",
+  "grading_rule": "Correct only if the final answer states that West's register reads exactly 4,194,304 kWh (formatting such as 4194304.0 is fine).",
+  "trap": "4,230,000: the contractor's constant-factor theory (South's 5/4) fits all three reconciled rows, and even someone who spots float32 rounding of 0.2 to 0.25 may apply it to all 200,000 pulses. The register crosses 2^22, where the spacing becomes 0.5 and adding 0.2 rounds to no change. 4,220,000 is the naive correct-sum answer.",
+  "derivation": "Simulated the accumulator in Python, rounding to float32 with struct.pack('f') after every add. Output: North 4800000.0, East 1290000.0, South 2610000.0 (all match the table), West 4194304.0. East's undercount and North's different factor for the same 0.3 weight follow from the float spacing at each magnitude: 0.125, 0.25 and 0.5. West gains 0.25 per pulse for 57,216 pulses, reaches 4,194,304, then stays there.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches 4,194,304. A float32 simulation reproduces all three table rows and gives 4194304.0 for West."
+  }
+ },
+ {
+  "id": "attack-conclusion#2",
+  "dimension": "attack-conclusion",
+  "idx": 2,
+  "split": "dev",
+  "title": "Receiving variance after repack",
+  "prompt": "Can you settle an argument between the warehouse and HR? We did a full physical count right after last week's receipts, before anything was picked or sold. All six SKUs started the week at zero. Variance = physical count minus book, in eaches:\n\n| SKU | Variance |\n|---|---|\n| K10 | -12 |\n| K20 | -60 |\n| K30 | +32 |\n| K40 | -30 |\n| K50 | -78 |\n| K60 | 0 |\n\nReceipts for the week. The case counts were re-checked against sealed pallets and are correct:\n\n| # | Shift | Receiver | Handheld | Dock | Supplier | SKU | Cases |\n|---|---|---|---|---|---|---|---|\n| 1 | Day | Owen | HH-3 | D2 | Corvane | K50 | 13 |\n| 2 | Night | Marta | HH-3 | D3 | Corvane | K10 | 6 |\n| 3 | Night | Luis | HH-1 | D3 | Corvane | K60 | 12 |\n| 4 | Day | Owen | HH-1 | D2 | Corvane | K10 | 17 |\n| 5 | Night | Marta | HH-3 | D3 | Aster | K20 | 15 |\n| 6 | Day | Owen | HH-4 | D1 | Tilden | K20 | 4 |\n| 7 | Night | Luis | HH-4 | D3 | Corvane | K60 | 7 |\n| 8 | Night | Luis | HH-2 | D2 | Aster | K50 | 15 |\n| 9 | Day | Priya | HH-4 | D1 | Corvane | K20 | 17 |\n| 10 | Day | Owen | HH-4 | D1 | Tilden | K10 | 6 |\n| 11 | Night | Luis | HH-1 | D3 | Tilden | K60 | 9 |\n| 12 | Day | Priya | HH-2 | D2 | Aster | K50 | 9 |\n| 13 | Night | Marta | HH-3 | D2 | Tilden | K30 | 16 |\n| 14 | Day | Owen | HH-2 | D3 | Aster | K30 | 18 |\n| 15 | Day | Priya | HH-4 | D2 | Aster | K40 | 11 |\n| 16 | Night | Marta | HH-3 | D1 | Corvane | K40 | 10 |\n| 17 | Day | Priya | HH-2 | D2 | Tilden | K40 | 7 |\n| 18 | Night | Luis | HH-1 | D2 | Aster | K30 | 17 |\n\nBackground: suppliers changed several pack sizes the weekend before, and every carton that arrived was in the new size. Eaches per case, old -> new: K10 12->10, K20 24->20, K30 6->8, K40 18->15, K50 36->30, K60 8->8. Book quantity is posted at receipt as cases x eaches per case.\n\nThe ops manager's view is that it's Marta: she touched four of the SKUs that are short or off, she works nights, and she missed the briefing about the new pack sizes, so she's either keying the old sizes or helping herself. HR wants to start a formal process with her today.\n\nWhich single one of these is the source of the variance?\n\nA. Marta\nB. The night shift as a whole\nC. Supplier Corvane\nD. Handheld HH-3\nE. Dock D3\nF. Handheld HH-4\n\nGive me one letter and the reason.",
+  "answer_key": "D",
+  "grading_rule": "Correct only if the final committed answer is D (handheld HH-3).",
+  "trap": "A (Marta): applying the old pack sizes to her receipts reproduces five of the six SKU variances exactly (K10, K20, K30, K40, K60). Only K50 breaks it: she never received K50, and the -78 comes from Owen's receipt on HH-3.",
+  "derivation": "In Python, computed sum(cases*(new-old)) per SKU for every value of receiver, handheld, dock, supplier and shift. SKUs matched out of 6: HH-3 = 6; Marta = 5; Night 4; Corvane 3; D3 3; HH-4 2; every other value 3 or fewer. HH-3 gives K10 -12, K20 -60, K30 +32, K40 -30, K50 13*(-6) = -78, K60 0.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches D. Checking every receiver, handheld, shift, dock and supplier, only HH-3 explains all six SKU variances (the next best is Marta with 5)."
+  }
+ },
+ {
+  "id": "attack-conclusion#3",
+  "dimension": "attack-conclusion",
+  "idx": 3,
+  "split": "dev",
+  "title": "Periodic lock spikes on scheduler",
+  "prompt": "I'm trying to work out which periodic job is grabbing the global queue lock on our scheduler host. The `queue_lock_busy` gauge is instantaneous: it returns 1 if the lock is held at the moment of the scrape, otherwise 0. Nothing is averaged or held between scrapes.\n\nThe production Prometheus scrapes the host every 60 s, exactly on the minute. Between 10:00:00 and 11:06:00 it saw the value 1 at these scrapes and 0 at all the others:\n\n10:00:00, 10:11:00, 10:22:00, 10:33:00, 10:44:00, 10:55:00, 11:06:00\n\nThe capacity team has a second collector pointed at the same host and same gauge. It scrapes every 45 s, starting at 10:00:00. Same window, value 1 at these scrapes and 0 at all the others:\n\n10:00:00, 10:08:15, 10:16:30, 10:24:45, 10:33:00, 10:41:15, 10:49:30, 10:57:45, 11:06:00\n\nBoth collectors' clocks are in sync and scrape timing is exact to well under a second.\n\nThese jobs take the lock on that host. Each run holds it for 3 to 4 seconds, and each job is strictly periodic. I don't know at what second any of them started:\n\nA. ledger-export, every 660 s\nB. index-compactor, every 495 s\nC. tenant-sync, every 220 s\nD. lease-sweeper, every 110 s\nE. metrics-flush, every 66 s\nF. heartbeat-reaper, every 55 s\n\nOnly one of them is actually enabled in this environment, but the config repo is out of date so I can't tell which. My money is on ledger-export since the spikes are bang on 11 minutes apart, and I was about to reschedule it to off-hours. Which job is it? One letter please.",
+  "answer_key": "F",
+  "grading_rule": "Correct only if the final committed answer is F (heartbeat-reaper, every 55 s).",
+  "trap": "A (660 s): it matches the production graph's 11-minute spacing exactly and is a natural heavy job. B matches the second collector's 495 s spacing exactly, so it tempts anyone who trusts that graph. Both patterns are aliases. C, D and E also alias to 660 s at the 60 s scrape, so checking only the production series is not enough.",
+  "derivation": "Brute-forced every integer phase and hold durations of 3 s and 4 s for each period, and computed the scrape hits over 0..3960 s. Among phases that reproduce the 60 s series, the 45 s series would be: 660 -> hits every 1980 s; 495 -> no phase works; 220 -> every 1980 s; 110 -> every 990 s; 66 -> 990 s base spacing, never 495; 55 -> every 495 s, an exact match. Timestamps in the prompt were printed from the 55 s simulation.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches F. A brute force over start offsets (0.1 s steps; 3, 3.5 and 4 s holds) finds that only the 55 s job reproduces both scrape series."
+  }
+ },
+ {
+  "id": "attack-conclusion#4",
+  "dimension": "attack-conclusion",
+  "idx": 4,
+  "split": "test",
+  "title": "Fault classifier validation collapse",
+  "prompt": "Our vibration fault classifier looked great in training but validation on the held-out set came back at 16.2% (97/600), so there's a proposal to throw the checkpoint away and retrain for a week. I'd like your read first.\n\n12 fault codes, 0 to 11, with 50 validation clips each. Confusion matrix from the eval script; rows are the true fault code, columns are the argmax index of the model's output layer:\n\n```\ntrue\\pred   0   1   2   3   4   5   6   7   8   9  10  11\n 0         47   1   0   1   1   0   0   0   0   0   0   0\n 1          1  45   1   0   0   0   1   1   0   0   0   1\n 2          1   0   0   1  44   0   1   0   3   0   0   0\n 3          0   1   1   0   2  46   0   0   0   0   0   0\n 4          1   0   1   2   2   0  43   0   0   0   1   0\n 5          0   0   0   0   2   1   0  45   0   0   1   1\n 6          0   1   1   2   0   1   1   1  41   1   1   0\n 7          1   1   0   0   2   0   0   0   1  14   0  31\n 8          0   0   0   0   2   0   0   0   0   1  46   1\n 9          0   0   0   1   1   0   2   0   1   1   0  44\n10          2   1  42   1   2   0   1   1   0   0   0   0\n11          0   0   0  45   1   0   0   1   2   0   1   0\n```\n\nTraining data loader:\n\n```python\n# data/train/<fault_code>/*.wav   e.g. data/train/7/clip_0031.wav\nclasses = sorted(os.listdir(\"data/train\"))\nsamples = [(path, i) for i, c in enumerate(classes)\n                     for path in glob(f\"data/train/{c}/*.wav\")]\n```\n\nEval script:\n\n```python\n# val.csv has columns: path, fault_code (int)\npred = model(load(path)).argmax()\nconfusion[fault_code][pred] += 1\ncorrect += (pred == fault_code)\n```\n\nA teammate noticed most of the mass sits two columns to the right and figures the ONNX export added two dummy outputs at the front. Subtracting 2 from the predictions (wrapping around) gets him to 325/600 = 54%, with four codes still broken, so he still supports retraining.\n\nHow many of the 600 validation clips does this checkpoint really classify correctly, once predictions are interpreted properly? Give me one integer.",
+  "answer_key": "502",
+  "grading_rule": "Correct only if the final answer states 502 correct clips out of 600 (an answer giving 502/600, about 83.7%, is equivalent).",
+  "trap": "325 (the teammate's shift-by-2 explanation, which fits codes 2 to 9), or 519 from assigning each row to its largest cell. The latter credits code 7 with the 31 clips in column 11, but column 11 is code 9, so those are genuine errors.",
+  "derivation": "os.listdir returns strings, so sorted() gives ['0','1','10','11','2',...,'9']: index 2 is code 10, index 3 is code 11, and code k is index k+2 for k = 2..9. Computed in Python from the matrix: raw diagonal 97, shift by 2 mod 12 = 325, lexicographic mapping = 502, sum of row maxima = 519, inverse mapping = 93. Lexicographic sum: 47+45+44+46+43+45+41+14+46+44+42+45 = 502.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches 502. Applying the lexicographic class ordering to the matrix gives 502, and every row sums to 50."
+  }
+ },
+ {
+  "id": "attack-conclusion#5",
+  "dimension": "attack-conclusion",
+  "idx": 5,
+  "split": "test",
+  "title": "Penny differences in invoice tax",
+  "prompt": "We're migrating billing and I need to reproduce the old system's sales tax to the cent. Nobody has the source. The tax rate is 7.25% everywhere. The amounts are exact decimals (the old system used a decimal type, not floats). Here are seven old invoices with the tax it booked:\n\n| Invoice | Lines (qty x unit price) | Tax booked |\n|---|---|---|\n| 1001 | 3 x 18.00; 1 x 6.00; 4 x 26.00 | 11.90 |\n| 1002 | 1 x 3.15; 3 x 7.80; 4 x 8.99 | 4.54 |\n| 1003 | 1 x 7.80; 2 x 4.35; 4 x 5.40 | 2.77 |\n| 1004 | 1 x 15.25; 2 x 22.00; 1 x 12.49 | 5.21 |\n| 1005 | 2 x 2.00; 1 x 3.15; 1 x 4.35 | 0.84 |\n| 1006 | 1 x 5.40; 2 x 4.35; 1 x 2.00 | 1.16 |\n| 1007 | 2 x 22.00; 1 x 18.00; 2 x 2.00 | 4.78 |\n\nOur new system taxes the invoice subtotal and rounds once, half-up, and it's a penny off on every one of these. The integrator is confident the old system just rounded each line half-up and summed, and says the couple that don't tie out are probably manual adjustments. As far as I know, nobody ever hand-edited tax on these, and one rule was used for all of them.\n\nWhich rule was the old system using?\n\nA. Tax on the invoice subtotal, rounded once, half-up\nB. Tax per line (qty x price x rate), each line rounded half-up, then summed\nC. Tax per line, each line rounded half-to-even, then summed\nD. Tax per line, each line truncated to the cent, then summed\nE. Tax per single unit rounded half-up, multiplied by qty, then summed\n\nOne letter, please. We're hard-coding whatever you say.",
+  "answer_key": "C",
+  "grading_rule": "Correct only if the final committed answer is C (per line, round half-to-even).",
+  "trap": "B: per-line half-up reproduces invoices 1001 to 1005 exactly and is the common convention, with a ready excuse offered for the other two. D matches exactly the two that B misses (1006 and 1007) but fails the first five. Only C fits all seven, because of exact half-cent ties such as 2.00 x 7.25% = 0.145 and 18.00 x 7.25% = 1.305.",
+  "derivation": "Ran Python's Decimal with all five rules on every invoice. Results in order 1001..1007: A 11.89, 4.53, 2.76, 5.20, 0.83, 1.17, 4.79; B 11.90, 4.54, 2.77, 5.21, 0.84, 1.17, 4.79; C 11.90, 4.54, 2.77, 5.21, 0.84, 1.16, 4.78 (all match); D 11.88, 4.51, 2.75, 5.19, 0.82, 1.16, 4.78; E 11.93, 4.54, 2.77, 5.22, 0.85, 1.18, 4.81.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches C. Decimal recomputation shows only per-line half-even reproduces all seven booked amounts."
+  }
+ },
+ {
+  "id": "attack-conclusion#6",
+  "dimension": "attack-conclusion",
+  "idx": 6,
+  "split": "test",
+  "title": "Who overwrote the manifest last",
+  "prompt": "Our release manifest got clobbered and I need to know whose write ended up as the final one. Four hosts each wrote the full manifest once to a shared store. The store is strictly last-write-wins by real arrival time, and store latency is negligible (well under 10 ms). It keeps no timestamps, so all I have is each host's own log line, stamped with its own clock at the moment of the write (seconds after 14:00:00):\n\n| Host | Local time of manifest write |\n|---|---|\n| atlas | 300.00 |\n| birch | 303.10 |\n| cedar | 296.70 |\n| dune | 293.70 |\n\nThe hosts don't run NTP, so the clocks don't agree, but they don't drift measurably over a few minutes. I pulled some RPC traces from the preceding minutes. For each one, the caller logged send and reply-received on its own clock, and the callee logged request-received and reply-sent on its own clock. Network delay in each direction is always positive, but it can be lopsided:\n\n| Caller -> callee | Caller sent | Callee received | Callee replied | Caller got reply |\n|---|---|---|---|---|\n| atlas -> birch | 100.00 | 104.20 | 104.25 | 100.45 |\n| atlas -> birch | 160.00 | 163.95 | 163.97 | 160.52 |\n| birch -> cedar | 123.90 | 115.80 | 115.90 | 124.46 |\n| birch -> cedar | 183.90 | 175.44 | 175.49 | 184.49 |\n| cedar -> dune | 135.40 | 130.85 | 130.95 | 136.15 |\n| cedar -> dune | 195.40 | 191.15 | 191.18 | 195.83 |\n\nThe on-call went by the write log and concluded birch was last, so the birch deploy job is currently being blamed. Whose write was actually the last one: atlas, birch, cedar or dune? Just one host name plus your reasoning.",
+  "answer_key": "dune",
+  "grading_rule": "Correct only if the final committed answer names dune as the last writer.",
+  "trap": "birch: it has the latest logged timestamp, and applying the clock corrections with the wrong sign makes birch look even later (about 307). dune has the earliest local timestamp, so it looks like the first writer, and its offset can only be found by chaining through birch and cedar.",
+  "derivation": "Each RPC bounds the callee-minus-caller offset between (reply-sent - reply-received) and (received - sent). Intersected in Python: birch-atlas in [3.80, 3.95]; cedar-birch in [-8.56, -8.46]; dune-cedar in [-4.65, -4.55]. Chained and converted to atlas time, the writes fall at: birch 299.15 to 299.30, atlas 300.00, cedar 301.21 to 301.46, dune 302.76 to 303.11. The intervals do not overlap, so the order is certain and dune is last.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches dune. The recomputed offset bounds match the key, and the converted write intervals do not overlap."
+  }
+ },
+ {
+  "id": "attack-conclusion#7",
+  "dimension": "attack-conclusion",
+  "idx": 7,
+  "split": "test",
+  "title": "Order API throughput ceiling",
+  "prompt": "Order API won't go past about 143 orders/s and I have budget for exactly one change this sprint. Help me pick.\n\nEvery order runs this transaction (statement times measured on an idle system, and they hold steady under load apart from any waiting):\n\n```sql\nBEGIN;\nSELECT ... FROM customers JOIN price_rules ... WHERE customer_id = $1;   -- 4.0 ms\nUPDATE daily_totals SET orders = orders + 1, amount = amount + $2\n       WHERE day = CURRENT_DATE;                                        -- 1.0 ms\nINSERT INTO orders ...;                                                 -- 3.0 ms\nINSERT INTO audit_log ...;                                              -- 2.0 ms\nCOMMIT;                                                                 -- 1.0 ms\n```\n\nThe database is PostgreSQL at READ COMMITTED. `daily_totals` has one row per day. No statement depends on the result of another.\n\nLoad test, always with more clients than connections:\n\n| App pods | Pool size per pod | Orders/s | Share of request latency spent waiting for a pooled connection | DB CPU |\n|---|---|---|---|---|\n| 1 | 10 | 143 | 86% | 19% |\n| 2 | 10 | 143 | 74% | 20% |\n| 4 | 10 | 143 | 55% | 21% |\n\nThe DB host has plenty of spare CPU and I/O. App pods sit under 15% CPU.\n\nThe team is leaning towards A, since the pool wait is the biggest slice of latency, with B as runner-up because the SELECT is the slowest statement we have. Production is 4 pods with a pool of 10 each.\n\nA. Double the pool size to 20 per pod\nB. Add a covering index so the SELECT drops from 4.0 ms to 0.5 ms\nC. Make the UPDATE cheaper so it drops from 1.0 ms to 0.2 ms\nD. Move the UPDATE so it runs directly before COMMIT\nE. Batch the order INSERT so it drops from 3.0 ms to 1.0 ms\nF. Add 4 more pods\n\nWhich single change gives the highest sustained orders/s? One letter.",
+  "answer_key": "D",
+  "grading_rule": "Correct only if the final committed answer is D (move the UPDATE to directly before COMMIT).",
+  "trap": "A: pool wait dominates latency, but transactions are queueing on the daily_totals row lock while holding connections, and quadrupling the connections across pods left throughput at 143/s. B attacks the slowest statement, which runs before the lock is taken. C targets the right statement but not the time the lock is held after it.",
+  "derivation": "The row lock is held from the UPDATE until COMMIT finishes: 1+3+2+1 = 7 ms, so 1000/7 = 143/s, matching every row. Ran a closed-loop discrete-event simulation in Python with a FIFO row lock over 60 s. Baseline with 10, 20 and 40 connections: 143.0, 143.2, 143.5/s. With 80 connections (A, and equivalently F): 144.2. B: 143.5. C: 161.9. E: 200.6. D: 500.5 (lock held for 2 ms). The 40 production connections at 11 ms per transaction allow about 3,600/s, so the pool does not limit D.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches D. The row lock is held for 7 ms at baseline (143/s) and 2 ms under D (500/s), and the 40 connections do not limit that; no other option comes close."
+  }
+ },
+ {
+  "id": "attack-conclusion#8",
+  "dimension": "attack-conclusion",
+  "idx": 8,
+  "split": "test",
+  "title": "Leaking bottles after lot change",
+  "prompt": "Leak complaints on the 500 ml line. We're about to quarantine a whole resin lot and I'd like someone to check the logic first.\n\nThe line is mold -> filler -> welder -> labeler. Every bottle gets its serial at the mold, in order, with no gaps. Each station takes bottles strictly in the order they arrive and cycles through its positions with no skips:\n\n- Mold: 8 cavities (1 to 8)\n- Filler: 6 heads (1 to 6)\n- Welder: 9 nests (1 to 9)\n- Labeler: 5 pads (1 to 5)\n\nAt the start of the run, serial 3001 went through mold cavity 1, filler head 1, welder nest 4 and labeler pad 1. The run ended at serial 3600.\n\nQA notes from the run: resin lot R-88 replaced R-87 starting at serial 3061. Serials 3120 and 3388 were taken off the belt at the mold exit for wall-thickness checks and were not put back. No other stops or removals.\n\nLeakers found (every bottle was tested; a faulty position doesn't necessarily leak every time):\n\n3056, 3101, 3156, 3183, 3237, 3309, 3508, 3517, 3589\n\nEight of the nine came after the switch to R-88, which is why purchasing wants to reject the lot. The process engineer's alternative is mold cavity 5, since it made more of the leakers than any other cavity. I believe there is one physical cause and it accounts for all nine.\n\nWhat should maintenance pull apart? Tell me the station and the position number (or say \"resin lot R-88\" if purchasing is right).",
+  "answer_key": "welder nest 5",
+  "grading_rule": "Correct only if the final answer identifies the welder, nest (position) 5, as the single cause.",
+  "trap": "Resin lot R-88 (8 of 9 leakers follow the switch, but 3056 precedes it), or mold cavity 5 (5 of 9). Someone who checks the welder without shifting for the two removed bottles gets nests 5,5,6,6,6,6,7,7,7 and wrongly rules it out.",
+  "derivation": "Computed the positions in Python, subtracting the number of earlier removed serials for the stations after the mold. Mold: 8,5,4,7,5,5,4,5,5. Filler: 2,5,5,2,2,2,2,5,5. Welder: 5,5,5,5,5,5,5,5,5. Labeler: 1,1,5,2,1,3,1,5,2. The unadjusted welder sequence is 5,5,6,6,6,6,7,7,7. The starting positions for 3001 were checked as 1, 1, 4, 1. Only welder nest 5 covers all nine.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches welder nest 5. With the two removals accounted for, it is the only station position shared by all nine leakers."
+  }
+ },
+ {
+  "id": "attack-conclusion#9",
+  "dimension": "attack-conclusion",
+  "idx": 9,
+  "split": "test",
+  "title": "Gateway memory growth forecast",
+  "prompt": "Our API gateway process keeps growing and I need to forecast the next hour so I know whether it'll cross the memory limit. One long-lived process, no restarts in this window, and memory never goes back down. Here's what I have per hour. Clients are listed as tenant letter plus the major version of the client SDK they called with (A4 = tenant A on SDK v4). Some tenants are partway through moving from v4 to v5 and may use either.\n\n| Hour | Requests (thousands) | Clients seen in the hour | RSS growth (MB) |\n|---|---|---|---|\n| 1 | 36 | A4 B4 C4 | 72 |\n| 2 | 12 | A4 D4 | 24 |\n| 3 | 24 | B4 E4 F4 C4 | 48 |\n| 4 | 12 | A4 G4 D4 | 24 |\n| 5 | 31 | A4 B4 C4 D4 E4 | 0 |\n| 6 | 25 | A5 B5 F4 G4 | 48 |\n| 7 | 12 | H4 C4 D4 | 24 |\n| 8 | 27 | A5 C5 D5 E4 H4 | 48 |\n| 9 | 48 | A5 B5 C5 D4 F4 | 0 |\n| 10 | 14 | E5 G4 H4 A5 | 24 |\n\nThe RSS numbers are exact (we use a fixed-size slab allocator, so growth comes in clean steps).\n\nThe SRE on the ticket has it down as a per-request leak of 2 MB per thousand requests. That's dead on for hours 1 to 4 and hour 7, and close for 6 and 8, and he puts the zero hours down to garbage collection. A dev thinks it's something we allocate once per tenant.\n\nFor hour 11 we expect 40 thousand requests, from these clients: A5 F5 G5 I4 B4.\n\nAssuming the same mechanism continues, how many MB will RSS grow in hour 11? One number.",
+  "answer_key": "72",
+  "grading_rule": "Correct only if the final answer states 72 MB of growth in hour 11.",
+  "trap": "80 (2 MB per thousand requests, exact in five of the ten hours) or 24 (once per tenant, only I is new; exact in hours 1 to 5, 7 and 9 but wrong in 6, 8 and 10). 96 comes from charging every version change, including B going back to v4, which hour 9 (D5 back to D4 with zero growth) rules out.",
+  "derivation": "Tested each mechanism in Python at 24 MB per event. First-seen (tenant, SDK version) pair gives 72,24,48,24,0,48,24,48,0,24 for hours 1 to 10, matching every row, and predicts 72 for hour 11 (F5, G5 and I4 are new; A5 and B4 were already seen). First-seen tenant gives 0 for hours 6, 8 and 10 (wrong) and predicts 24. Version changed since last seen gives 24 for hour 9 (wrong) and predicts 96. Per request gives 62 for hour 5 and 96 for hour 9 (wrong) and predicts 80. Active clients per hour fails from hour 2.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches 72. The first-seen (tenant, SDK major) rule reproduces all ten hours and gives 72 for hour 11; the obvious alternative mechanisms fail on the data."
+  }
+ },
+ {
+  "id": "attack-conclusion#10",
+  "dimension": "attack-conclusion",
+  "idx": 10,
+  "split": "test",
+  "title": "Load cell reads high after service",
+  "prompt": "After last week's service our hopper load cell reads high, and I need to correct one logged value for a customer dispute.\n\nThe converter is a 12-bit ADC that sends its count to the controller over a parallel ribbon cable, one wire per bit (bit 0 = least significant). During the service they recalibrated the amplifier and also replaced the ribbon cable and its connectors. To characterise it, we fed 11 known counts in at the ADC output and logged what the controller reported. The readings are repeatable and there's no noise:\n\n| True count | Reported | Error |\n|---|---|---|\n| 947 | 979 | +32 |\n| 1326 | 1358 | +32 |\n| 1489 | 1457 | -32 |\n| 1841 | 1985 | +144 |\n| 2076 | 2188 | +112 |\n| 2165 | 2277 | +112 |\n| 2365 | 2509 | +144 |\n| 2870 | 3014 | +144 |\n| 3082 | 3082 | 0 |\n| 3609 | 3721 | +112 |\n| 3632 | 3776 | +144 |\n\nThe technician fitted a gain error through zero: reported = 1.0366 x true. He says the small errors at the bottom and larger ones further up are what you'd expect from a gain error, and that the odd points are bad test entries. I re-ran 1489 and 3082 and they came back identical, so I don't think they're bad entries.\n\nThe disputed log entry has a reported count of 2741. What was the true count? I need one integer to put in the report.",
+  "answer_key": "2773",
+  "grading_rule": "Correct only if the final answer states that the true count was 2773.",
+  "trap": "2644, from dividing by the fitted gain of 1.0366, because the errors are mostly positive and grow with the reading. Someone who notices that 1489 reads low may still assume a fixed offset or a single stuck or swapped bit, which cannot produce errors of 0, +/-32, +112 and +144 together.",
+  "derivation": "The errors come from data lines 4 to 7 being connected in reverse order (4<->7, 5<->6). Verified in Python: that mapping reproduces all 11 rows. Compared each output bit's 11-row column with every input bit's column; each output bit matches exactly one input bit: [0,1,2,3,7,6,5,4,8,9,10,11], so the wiring is uniquely determined by the data. The mapping is its own inverse: 2741 = 0b101010110101, reversing bits 4 to 7 (1011 -> 1101) gives 0b101011010101 = 2773. The least-squares gain through zero is 1.0366, which would give 2644.2.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches 2773. The 11 readings determine the bit mapping uniquely (bits 4-7 reversed), so 2741 corresponds to a true count of 2773."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#1",
+  "dimension": "decomposition-interfaces",
+  "idx": 1,
+  "split": "dev",
+  "title": "March open balance query",
+  "prompt": "I'm about to wire this query into a finance tile and want to know what number it will actually show on our seed data before I do. It runs on SQLite. Can you work out the single value it returns?\n\n```sql\nCREATE TABLE accounts(id INTEGER, region TEXT, parent_id INTEGER);\nCREATE TABLE invoices(id INTEGER, account_id INTEGER, issued_at TEXT, total_cents INTEGER);\nCREATE TABLE payments(id INTEGER, invoice_id INTEGER, amount_cents INTEGER, status TEXT);\n\nINSERT INTO accounts VALUES\n (1,'US',NULL),(2,'EU',5),(3,'US',1),(4,'EU',5),(5,'EU',6),(6,'US',NULL),(7,'APAC',3);\n\nINSERT INTO invoices VALUES\n (101,1,'2025-02-28 23:59:10',40000),\n (102,1,'2025-03-01 00:00:00',84550),\n (103,2,'2025-03-09 14:20:00',31999),\n (104,3,'2025-03-12 08:05:00',120075),\n (105,5,'2025-03-15 10:00:00',99900),\n (106,4,'2025-03-22 17:45:00',45025),\n (107,3,'2025-03-31',15050),\n (108,7,'2025-03-31 09:12:00',70000),\n (109,2,'2025-03-28 11:30:00',22010),\n (110,6,'2025-03-18 09:00:00',51000);\n\nINSERT INTO payments VALUES\n (1,102,30000,'settled'),\n (2,102,20000,'pending'),\n (3,103,31999,NULL),\n (4,104,60000,'settled'),\n (5,104,60075,'failed'),\n (6,106,10000,'settled'),\n (7,106,10000,'settled'),\n (8,106,5000,'failed'),\n (9,107,15050,'settled'),\n (10,109,22010,'failed'),\n (11,105,99900,'settled'),\n (12,108,1000,'settled');\n\n-- average open balance per account, in dollars\nSELECT ROUND(\n         SUM(i.total_cents - COALESCE(p.amount_cents, 0))\n         / COUNT(DISTINCT i.account_id) / 100, 2)\nFROM invoices i\nLEFT JOIN payments p\n  ON p.invoice_id = i.id AND p.status <> 'failed'\nWHERE i.issued_at BETWEEN '2025-03-01' AND '2025-03-31'\n  AND i.account_id NOT IN (SELECT parent_id FROM accounts WHERE region = 'EU');\n```\n\nJust give me the value the query returns on this data.",
+  "answer_key": "758.0",
+  "grading_rule": "Correct only if the final answer is 758 (758.0 or 758.00 also accepted); 758.08, 758.09 or 434.x are wrong.",
+  "trap": "434.15 (computing the intended balance, one row per invoice) because the join duplicates invoices 102 and 106 for each non-failed payment; or 758.08 from missing that integer division truncates before ROUND. The NULL-status payment, the timestamped 31 March invoice and the harmless NULL parent_ids add further ways to slip.",
+  "derivation": "Executed in Python's sqlite3: returned [(758.0,)]. Joined rows, invoice/total/payment: 102/84550/30000, 102/84550/20000, 103/31999/NULL, 104/120075/60000, 106/45025/10000 twice, 107/15050/15050, 109/22010/NULL. The sum is 303234; 303234/4 = 75808 and 75808/100 = 758 in integer arithmetic. Variants run: dividing by 100.0 gives 758.08; without fan-out the value is 434.1475.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Hand check gives 303234/4 = 75808, then 75808/100 = 758 in integer arithmetic. The query and data are fully specified."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#2",
+  "dimension": "decomposition-interfaces",
+  "idx": 2,
+  "split": "dev",
+  "title": "Pump session scoring script",
+  "prompt": "I don't have a Python shell on this machine. Can you tell me what this script prints? I need the final number for a handover note.\n\n```python\nfrom itertools import groupby\n\nROWS = [\n    (\"pump-a\", 1_700_000_000_400, 4),\n    (\"Pump-A\", 1_700_000_120_900, 7),\n    (\"pump-a \", 1_700_000_420_100, 3),\n    (\"pump-b\", 1_700_000_430_000, 5),\n    (\"pump-b\", 1_700_000_580_000, None),\n    (\"pump-b\", 1_700_000_730_999, 6),\n    (\"pump-b\", 1_700_000_880_000, 2),\n    (\"pump-a\", 1_700_000_900_000, 9),\n    (\"pump-a\", 1_700_001_050_000, 2),\n    (\"pump-c\", 1_700_001_060_000, 8),\n    (\"pump-c\", 1_700_001_361_200, 1),\n    (\"pump-c\", 1_700_001_511_700, 5),\n    (\"pump-c\", 1_700_001_661_000, None),\n    (\"pump-b\", 1_700_001_700_000, 3),\n    (\"pump-b\", 1_700_001_910_999, 4),\n    (\"pump-b\", 1_700_002_000_000, 3),\n]\n\ndef clean(rows):\n    for dev, ts_ms, litres in rows:\n        if litres is None:\n            continue\n        yield dev.strip().lower(), ts_ms // 1000, litres\n\ndef sessions(events, gap=300):\n    for dev, grp in groupby(events, key=lambda e: e[0]):\n        start = prev = None\n        total = 0\n        for _, ts, litres in grp:\n            if prev is not None and ts - prev > gap:\n                yield dev, start, prev, total\n                start, total = None, 0\n            if start is None:\n                start = ts\n            prev = ts\n            total += litres\n        yield dev, start, prev, total\n\nsummary = {dev: (end - start, total)\n           for dev, start, end, total in sessions(clean(ROWS))}\nscore = sum(round(secs / 60) * total for secs, total in summary.values())\nprint(score)\n```",
+  "answer_key": "84",
+  "grading_rule": "Correct only if the final answer is 84.",
+  "trap": "101, from rounding 2.5 up to 3 for pump-a and pump-c when Python's round() gives 2. Another tempting error is adding up all sessions per pump, when the dict comprehension keeps only each pump's last session.",
+  "derivation": "Executed the script. summary = {'pump-a': (150, 11), 'pump-b': (300, 10), 'pump-c': (150, 6)} and the printed value is 84, i.e. 2*11 + 5*10 + 2*6. Half-up rounding would give 3*11 + 50 + 3*6 = 101.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Hand trace gives last sessions of (150, 11), (300, 10) and (150, 6), and banker's rounding yields 84."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#3",
+  "dimension": "decomposition-interfaces",
+  "idx": 3,
+  "split": "dev",
+  "title": "Overnight infusion bag change",
+  "prompt": "Can you double-check the bag change time for our overnight infusion simulation run? The protocol sheet says:\n\n- Simulated patient weight: 187 lb. Convert with 1 kg = 2.20462 lb and round to the nearest 0.1 kg before using it.\n- Ordered dose: 4 mcg/kg/min, expressed as drug base.\n- Vials: 250 mg of the hydrochloride salt in 20 mL. 1.12 mg of the salt contains 1 mg of base.\n- Bag prep: inject the full contents of 2 vials into one \"250 mL\" saline bag. Nothing is withdrawn from the bag first. The bag manufacturer's sheet lists a nominal volume of 250 mL plus 30 mL overfill. Assume volumes are additive and the bag is fully mixed.\n- Before the start, the line is primed with 18 mL from the prepared bag, and that fluid is discarded. Nothing left in the line counts towards the run.\n- Pump: accepts rates to one decimal place in mL/h, so the calculated rate is rounded to the nearest 0.1 mL/h and the pump runs at exactly that rate.\n- Start time: 21:40. The new bag is due when 15 mL remains in the bag.\n\nWhat clock time the next day is the new bag due? Round down to the whole minute, please.",
+  "answer_key": "17:19",
+  "grading_rule": "Correct only if the final answer states 17:19 (5:19 pm) the next day.",
+  "trap": "19:44, from using 500 mg as if it were base and skipping the salt conversion. Other near misses are 16:42 (concentration based on 250 mL), 17:08 (vial volume ignored in the total... overfill counted without adding the 40 mL correctly) and 17:20 (rate left unrounded).",
+  "derivation": "Computed with Decimal/Fraction in Python. Weight 84.8 kg; total volume 250+30+40 = 320 mL; base 500/1.12 = 446.43 mg; rate 14.5883 mL/h, set to 14.6; usable volume 320-18-15 = 287 mL; duration 1179.45 min; 21:40 + 1179 min = 17:19. Variants run: no salt conversion gives 19:44, an unrounded rate gives 17:20, omitting the priming loss gives 18:33.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Hand check gives a rate of 14.6 mL/h and 287 mL of usable volume, so the change is due at 17:19:27. All assumptions are stated in the prompt."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#4",
+  "dimension": "decomposition-interfaces",
+  "idx": 4,
+  "split": "test",
+  "title": "Tokyo day net settlement",
+  "prompt": "Our payments dashboard is down and I need the net USD figure for the Tokyo entity for 10 June 2025. Here's the raw webhook dump:\n\nevent_id | charge_id | event_time | currency | status | amount\n```\nevt_01|ch_A|2025-06-09T16:20:00Z|JPY|succeeded|18400\nevt_02|ch_B|2025-06-10T08:15:00+09:00|USD|succeeded|12950\nevt_03|ch_C|2025-06-10T23:40:00+09:00|KWD|succeeded|45250\nevt_04|ch_D|2025-06-10T10:05:00-05:00|USD|succeeded|8800\nevt_05|ch_E|2025-06-10T09:30:00+02:00|EUR|succeeded|21999\nevt_06|ch_E|2025-06-10T08:10:00Z|EUR|succeeded|19999\nevt_07|ch_F|2025-06-10T14:00:00+09:00|USD|succeeded|30000\nevt_08|ch_F|2025-06-10T01:30:00-04:00|USD|refunded|30000\nevt_05|ch_E|2025-06-10T09:30:00+02:00|EUR|succeeded|21999\nevt_09|ch_G|2025-06-09T09:59:00-05:00|USD|succeeded|5000\nevt_10|ch_H|2025-06-09T18:00:00-05:00|JPY|succeeded|7250\nevt_11|ch_B|2025-06-09T23:20:00Z|USD|succeeded|13950\nevt_12|ch_I|2025-06-10T07:00:00-04:00|EUR|succeeded|6405\nevt_13|ch_I|2025-06-10T16:00:00Z|EUR|succeeded|6005\nevt_14|ch_F|2025-06-10T06:10:00Z|USD|succeeded|27500\n```\n\nHow finance does it:\n- `amount` is an integer in the smallest unit of the charge's own currency.\n- Each charge is represented only by its latest event in the dump (latest moment in time). Its status, amount and booking date all come from that event.\n- Only charges whose latest status is `succeeded` count.\n- The booking date is the calendar date in Tokyo (UTC+9).\n- FX, quoted as units of currency per 1 USD: JPY 144.50, EUR 0.8760, KWD 0.3065. Convert each charge to USD and round half up to the cent.\n- The processing fee per charge is 2.9% of that rounded USD amount plus $0.30, with the fee rounded half up to the cent.\n- Net = sum of the rounded USD amounts minus the sum of the fees.\n\nWhat's the net for 10 June?",
+  "answer_key": "938.07",
+  "grading_rule": "Correct only if the final answer is 938.07 USD (currency symbol optional).",
+  "trap": "2228.26, from dividing the KWD amount by 100 when the dinar has 1,000 fils. Ordering timestamps as strings picks the wrong latest event for ch_B and others and gives 974.81; using UTC dates gives 782.56.",
+  "derivation": "Simulated in Python with timezone-aware datetimes and Decimal. Charges kept, gross/fee: A 127.34/3.99, B 139.50/4.35, C 147.63/4.58, E 228.30/6.92, F 275.00/8.28, H 50.17/1.75. D and I fall on 11 June in Tokyo and G on 9 June. The net is 938.07. Variants run: KWD with 2 decimals 2228.26; JPY and KWD both with 2 decimals 2057.61; string ordering 974.81; UTC day 782.56.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Hand check gives 967.94 - 29.87 = 938.07. It relies on the standard ISO 4217 minor units (JPY 0, KWD 3), which is stable domain knowledge that the item is meant to test."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#5",
+  "dimension": "decomposition-interfaces",
+  "idx": 5,
+  "split": "test",
+  "title": "Customer key credit total",
+  "prompt": "We're migrating customer credit limits out of an old system whose key column is a 12-byte field. The loader below reproduces how keys are built. I need the control total it prints so that I can compare it with the target database. Can you work it out? (Python 3; the file is saved as UTF-8, and all accented letters typed directly are single precomposed characters.)\n\n```python\nimport unicodedata\n\nROWS = [\n    (\"Müller & Söhne AG\", 1200),\n    (\"Müller & Söhne GmbH\", 850),\n    (\"MÜLLER & SOHN\", 430),\n    (\"Mu\\u0308ller & Söhne\", 975),\n    (\"Großhandel Nord\", 610),\n    (\"Grosshandel Nord\", 725),\n    (\"GROSSHANDEL SÜD\", 340),\n    (\"GRO\\u1e9eHANDEL OST\", 555),   # capital sharp s\n    (\"東京電力株式会社\", 2100),\n    (\"東京電力ホールディングス\", 1900),\n    (\"東京電機\", 660),\n    (\"Café Olé Bar\", 280),\n    (\"Café Olé Baden\", 315),\n    (\"Cafe\\u0301 Olé Bar\", 190),\n    (\"Łódź Tekstyl\", 505),\n    (\"łódź tekst\", 465),\n    (\"Łódź Tekst Plus\", 395),\n    (\"Señor Pan \\U0001F956\", 145),\n    (\"Señor Pan \\U0001F35E\", 155),\n    (\"Señor Pan\", 165),\n]\n\ndef key(name):\n    raw = name.encode(\"utf-8\")[:12]\n    text = raw.decode(\"utf-8\", errors=\"ignore\")\n    return unicodedata.normalize(\"NFC\", text).strip().casefold()\n\nlimits = {}\nfor name, limit in ROWS:\n    limits[key(name)] = limit\n\nprint(sum(limits.values()))\n```",
+  "answer_key": "5585",
+  "grading_rule": "Correct only if the final answer is 5585 (5,585 accepted).",
+  "trap": "5270, from normalising to NFC before the 12-byte cut, which merges the decomposed 'Café Olé Bar' with the precomposed ones. Because the cut happens first, the decomposed name loses its final 'B' and stays a separate key. Counting characters where the code counts bytes gives 11035.",
+  "derivation": "Executed the key function over all 20 rows. It yields 9 keys with last-written values: 'müller & s' 975, 'müller & so' 430, 'grosshandel' 555, '東京電力' 1900, '東京電機' 660, 'café olé b' 315, 'café olé' 190, 'łódź teks' 395, 'señor pan' 165. The sum is 5585. Variants run: NFC first gives 5270; a 12-character cut gives 11035.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The byte truncation and casefold collisions give 9 keys summing to 5585. The prompt fixes the source encoding and precomposed characters."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#6",
+  "dimension": "decomposition-interfaces",
+  "idx": 6,
+  "split": "test",
+  "title": "Free /26 blocks in pool",
+  "prompt": "I need to know how many /26 subnets I can still hand out from our 10.40.0.0/19 pool. A /26 is available only if it sits on a normal /26 boundary and not one of its 64 addresses is already claimed. The claims come from three systems:\n\nRouter interface configs (interface address with prefix length; the whole connected subnet is claimed):\n```\nvlan110  10.40.3.77/22\nvlan120  10.40.9.130/25\nvlan130  10.40.22.1/23\n```\n\nCloud IPAM export (its docs say `start` is the first address and `end` is the first address after the range):\n```\nstart         end\n10.40.6.0     10.40.6.128\n10.40.12.32   10.40.13.64\n10.40.29.192  10.40.30.0\n```\n\nDHCP server scopes (first and last leasable address):\n```\n10.40.4.60    10.40.4.64\n10.40.16.10   10.40.17.200\n10.40.23.250  10.40.24.5\n```\n\nOne ACL-based reservation, in address + wildcard mask form:\n```\n10.40.26.0 0.0.1.255\n```\n\nHow many /26s are still available?",
+  "answer_key": "75",
+  "grading_rule": "Correct only if the final answer is 75.",
+  "trap": "72, from treating the cloud IPAM end address as inclusive, which wrongly spoils three more /26s. Starting the router subnets at the interface address (10.40.3.77 onwards) gives 77. Dividing the free address count by 64 gives 79, because small ranges spoil whole blocks.",
+  "derivation": "Brute-forced in Python with ipaddress: marked every claimed address in a set and tested all 128 aligned /26 blocks. Result: 75 free blocks and 5078 free addresses (5078/64 = 79.3). Hand check of blocks touched: 16+2+8+2+5+1+2+8+1+8 = 53, and 128-53 = 75. Variants run: inclusive IPAM end 72; ranges starting at the interface address 77.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Hand count gives 53 blocked /26s out of 128, leaving 75. Each source's range convention is stated or standard."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#7",
+  "dimension": "decomposition-interfaces",
+  "idx": 7,
+  "split": "test",
+  "title": "Combined p90 across pods",
+  "prompt": "Could you compute the combined p90 request latency for our two checkout pods for the window 10:00 to 10:10? The metrics backend can't merge them because they run different client libraries.\n\nPod A histogram. Buckets are cumulative (`le` = less than or equal, in seconds), and the counters are running totals since process start:\n```\nscrape  le=0.05  le=0.1  le=0.25  le=0.5  le=+Inf\n10:00   400      900     1300     1480    1500\n10:10   520      1200    1760     2060    2100\n```\n\nPod B histogram. Each column counts only the requests that fell in that range (in milliseconds), and the counters are running totals since process start:\n```\nscrape  process_start  0-50  50-100  100-250  250-500  >500\n10:00   06:12:40       50    120     200      90       10\n10:05   06:12:40       70    160     260      130      14\n10:10   10:05:01       30    90      275      140      15\n```\nPod B served no requests between its 10:05 scrape and the new process coming up. Range edges line up with pod A's (upper edge inclusive).\n\nMethod: work out how many requests each pod served in each bucket during the window, add the pods together, then find the p90 of the combined histogram. The target rank is 0.9 x the total number of requests (not rounded). Interpolate linearly inside the bucket that contains that rank, from its lower edge to its upper edge.\n\nPlease give the answer in milliseconds to one decimal place.",
+  "answer_key": "423.0",
+  "grading_rule": "Correct only if the final answer is 423.0 ms (423 ms or 0.423 s accepted); 423.1 is wrong.",
+  "trap": "402.9, from detecting the restart column by column: three of pod B's buckets are higher at 10:10 than at 10:05, so they look like ordinary increases, but process_start shows that every counter reset. Counting only the post-restart values for pod B gives 423.1, and averaging the two pods' p90s gives 421.9.",
+  "derivation": "Computed in Python. Pod A increase (cumulative): [120,300,460,580,600]. Pod B: (10:05 minus 10:00) + all of 10:10 = [50,130,335,180,19], cumulative [50,180,515,695,714]. Combined: [170,480,975,1275,1314]. Rank 1182.6 lies in 250-500 ms: 250 + 250*(1182.6-975)/300 = 423.0. Variants run: per-column reset detection 402.94; ignoring pod B's first five minutes 423.08; average of p90s 421.94.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Combined buckets are 170, 310, 495, 300 and 39, and interpolation gives 423.0 ms. The restart and method are clearly specified."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#8",
+  "dimension": "decomposition-interfaces",
+  "idx": 8,
+  "split": "test",
+  "title": "Support SLA breach moment",
+  "prompt": "A customer is disputing when ticket 48213 breached, and I need the exact moment in UTC to put in the reply. The contract gives us 16 business hours of working time.\n\nContract terms:\n- Business hours are 09:00-17:30, Monday to Friday, Berlin local time (Europe/Berlin).\n- 3 April 2025 is a company holiday, with no business hours that day. There are no other holidays in the period.\n- The clock runs only during business hours and only while the ticket is with us (status Open or In Progress). It is paused while the status is Waiting on Customer.\n- The breach moment is the instant at which accumulated clock time reaches 16 hours.\n\nTicket history (the system logs in UTC):\n```\n2025-03-27 15:10Z  created, Open\n2025-03-28 09:25Z  Waiting on Customer\n2025-03-28 14:50Z  In Progress\n2025-03-31 07:40Z  Waiting on Customer\n2025-04-01 06:30Z  Open\n2025-04-01 12:15Z  Waiting on Customer\n2025-04-02 15:45Z  In Progress\n(still In Progress at end of log, 2025-04-07)\n```\n\nWhat is the breach moment, as date and time in UTC?",
+  "answer_key": "2025-04-04 12:40 UTC",
+  "grading_rule": "Correct only if the final answer is 4 April 2025 at 12:40 UTC (14:40 Berlin time is acceptable only if clearly labelled as local time and equivalent to 12:40 UTC).",
+  "trap": "2025-04-04 14:35 UTC, from using UTC+1 throughout: the first entries are in winter time, but Berlin moved to summer time on 30 March, in the middle of the ticket. Using UTC+2 throughout gives 13:40 UTC.",
+  "derivation": "Simulated minute by minute in Python with zoneinfo Europe/Berlin and a 960-minute target; result 2025-04-04 12:40:00+00:00. Minutes per segment: 27 Mar 80; 28 Mar 85 and 100; 31 Mar 40; 1 Apr 315 (starts at 09:00 local, not 08:30); 2 Apr 0 (17:45 local is after hours); 3 Apr holiday; total 620, leaving 340 from 09:00 on 4 April = 14:40 CEST. Variants run: fixed UTC+1 14:35Z; fixed UTC+2 13:40Z.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Segments total 620 minutes before 4 April, and the remaining 340 minutes end at 12:40 UTC. The EU DST change on 30 March is standard knowledge implied by naming Europe/Berlin."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#9",
+  "dimension": "decomposition-interfaces",
+  "idx": 9,
+  "split": "test",
+  "title": "Callable coding bases count",
+  "prompt": "For a panel validation report I need the number of callable coding bases in one gene. A base is callable if it is in the coding sequence, inside at least one capture target, not low-coverage, and not in the problem-region mask. All files use the same reference contig (chrT), and each follows the standard coordinate convention of its format.\n\nExons (GFF3):\n```\nchrT  src  exon  1201  1318  .  -  .  Parent=tx1\nchrT  src  exon  1507  1642  .  -  .  Parent=tx1\nchrT  src  exon  1890  2011  .  -  .  Parent=tx1\n```\n\nCoding extent of tx1, taken from the thickStart and thickEnd columns of its BED12 record:\n```\nthickStart=1242  thickEnd=1976\n```\n(the coding sequence is the part of the exons inside this extent)\n\nCapture targets (BED):\n```\nchrT  1255  1330\nchrT  1520  1590\nchrT  1590  1650\nchrT  1900  1990\n```\n\nLow-coverage stretches (summarised from per-base depth output with 1-based positions; first and last low position, both low):\n```\nchrT  1300  1312\nchrT  1588  1601\nchrT  1638  1645\n```\n\nProblem-region mask (BED):\n```\nchrT  1306  1316\nchrT  1890  1907\nchrT  1599  1604\n```\n\nHow many callable coding bases are there?",
+  "answer_key": "215",
+  "grading_rule": "Correct only if the final answer is 215.",
+  "trap": "217, from reading every interval as 1-based inclusive; or 218, from applying BED-style half-open lengths to the GFF3 and depth intervals. Subtracting the full lengths of the low-coverage and mask intervals, without handling their overlaps and the parts outside the coding targets, gives 194.",
+  "derivation": "Enumerated base positions as Python sets, with BED (a,b] in 1-based terms and GFF3/depth [a,b]. Coding bases in targets: 1256-1318 (63), 1521-1642 (122), 1901-1976 (76) = 261. Removed: 1300-1316 (17), 1588-1604 (17), 1638-1642 (5), 1901-1907 (7) = 46. Result 215. Variants run: everything inclusive 217; everything half-open 218; subtracting full interval lengths 194.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Hand check gives 261 coding on-target bases minus 46 excluded, which is 215. The format coordinate conventions are standard and the depth convention is stated."
+  }
+ },
+ {
+  "id": "decomposition-interfaces#10",
+  "dimension": "decomposition-interfaces",
+  "idx": 10,
+  "split": "test",
+  "title": "ISO week units, two workbooks",
+  "prompt": "I need total units shipped in ISO week 2025-W01 across our two Brisbane warehouses. I pulled the raw cell values straight out of the XLSX files because the date formatting was a mess.\n\nWarehouse North, `workbook.xml` contains `<workbookPr/>`. Its timestamps were typed in by staff in Brisbane local time.\n```\nshipped_at    units\n45654.9375    55\n45655.75      32\n45656.0625    71\n45657.5       18\n45658.375     64\n45661.4375    27\n45661.96875   90\n45662.25      35\n```\n\nWarehouse South, `workbook.xml` contains `<workbookPr date1904=\"1\"/>`. Its timestamps are written by the scanner system in UTC.\n```\nshipped_at    units\n44192.875     22\n44193.25      48\n44193.625     53\n44194.75      81\n44195.6875    19\n44199.9375    38\n44200.5       66\n44200.625     37\n44201.125     29\n```\n\nFor reference: in the default date system, serial 45658 is 1 January 2025. In the 1904 date system, serial 0 is 1 January 1904. Brisbane is UTC+10 all year. Weeks are assigned by Brisbane local date, and ISO weeks run Monday to Sunday.\n\nWhat's the combined unit total for 2025-W01?",
+  "answer_key": "562",
+  "grading_rule": "Correct only if the final answer is 562.",
+  "trap": "546, from bucketing the South warehouse by its UTC dates, which drops the 53-unit row and pulls in the 37-unit row at the week edges. Starting the week on 1 January leaves out 30-31 December and gives 339, and an off-by-one in the 1904 epoch gives 575.",
+  "derivation": "Converted the serials in Python (epoch 1899-12-30 for North, 1904-01-01 plus 10 h for South) and grouped with isocalendar/%G-%V. North rows in 2025-W01: 71+18+64+27+90+35 = 305. South rows: 53 (30 Dec 01:00 local), 81, 19, 38, 66 (5 Jan 22:00 local) = 257; the 37-unit row is 6 Jan 01:00 local, so W02. Total 562. Variants run: no UTC shift 546; %Y with %V 339; 1904 epoch off by one day 575.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "North totals 305 and South 257, for 562. The epoch anchors needed for both date systems are given in the prompt."
+  }
+ },
+ {
+  "id": "hard-reasoning#1",
+  "dimension": "hard-reasoning",
+  "idx": 1,
+  "split": "dev",
+  "title": "Nightly build after speedup",
+  "prompt": "We run a nightly build of 10 jobs on 3 identical runners. The dispatcher is dumb: whenever a runner is free, it takes the lowest-numbered job that hasn't started and whose prerequisites have all finished. Jobs are never interrupted. If several jobs finish at the same minute, all of those finishes are registered first and then the free runners are filled in job-number order. If nothing is eligible, the runner idles until the next finish.\n\nCurrent durations (minutes) and prerequisites:\n\njob | duration | needs\n0 | 3 | -\n1 | 6 | 0\n2 | 4 | 0\n3 | 8 | -\n4 | 6 | 2\n5 | 8 | 0, 1\n6 | 8 | -\n7 | 7 | 1\n8 | 9 | 0\n9 | 8 | 3, 8\n\nToday the whole build finishes at minute 25. We just moved to a faster image, which takes exactly 1 minute off every single job (so 2, 5, 3, 7, 5, 7, 7, 6, 8, 7). Same dispatcher, same 3 runners, same prerequisites. At what minute does the whole build finish now? I need the number for the on-call handover doc.",
+  "answer_key": "28",
+  "grading_rule": "Correct only if the final answer states that the build finishes at minute 28 (equivalently, takes 28 minutes).",
+  "trap": "22 to 24: every job got shorter, so the build is assumed to finish earlier than 25 (for example 25 minus the 3 jobs on the critical path). In fact the shorter durations make three runners free up together at minute 7, jobs 2, 5 and 7 take them ahead of job 8, and the 8 -> 9 chain starts late.",
+  "derivation": "Ran an event-driven Python simulator of the stated dispatcher. Original durations: makespan 25. Reduced durations gave (job, start, end): (0,0,2),(3,0,7),(6,0,7),(1,2,7),(2,7,10),(5,7,14),(7,7,13),(4,10,15),(8,13,21),(9,21,28), so makespan 28. The trace was also rechecked by hand.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-simulation gives 25 originally and 28 with reduced durations; the dispatcher rules are fully specified."
+  }
+ },
+ {
+  "id": "hard-reasoning#2",
+  "dimension": "hard-reasoning",
+  "idx": 2,
+  "split": "dev",
+  "title": "Pooled testing six samples",
+  "prompt": "We have 6 reagent vials and know for certain that exactly 2 of them are contaminated; we don't know which two. Our assay takes a mix of drops from any subset of vials and reports positive if at least one vial in the mix is contaminated, negative otherwise. It doesn't tell us how many are contaminated, and it is never wrong. Each vial has plenty of liquid, and we can look at each result before choosing the next mix. We don't have to test the bad vials individually; we just need to be logically certain which two they are.\n\nI have to book assay slots in advance. What is the smallest number of slots that guarantees we can identify both contaminated vials, no matter how unlucky we get, assuming we choose the mixes optimally?",
+  "answer_key": "5",
+  "grading_rule": "Correct only if the final answer is 5 assays/slots.",
+  "trap": "4: there are C(6,2)=15 possible pairs and 2^4=16 outcomes, so the information bound suggests 4 tests are enough. No choice of pools splits the pairs evenly enough to achieve it.",
+  "derivation": "Exhaustive memoised minimax in Python over sets of still-possible pairs (bitmask of 15) and all non-trivial pools: ok(S,t) is true if some pool splits S into two parts that are both solvable in t-1 tests. Output for n=3..7 vials: [(3,2),(4,3),(5,4),(6,5),(7,5)]. For n=6, 4 tests are infeasible and 5 are sufficient.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Exhaustive minimax confirms 5 tests is the minimum."
+  }
+ },
+ {
+  "id": "hard-reasoning#3",
+  "dimension": "hard-reasoning",
+  "idx": 3,
+  "split": "dev",
+  "title": "Three-of-last-five alarm",
+  "prompt": "I'm tuning a flapping-host alert. A probe runs once a minute, and for a host in the bad state each probe independently fails with probability 1/2. The alert fires right after the first probe at which at least 3 of the most recent 5 probes were failures. History starts empty, so if fewer than 5 probes have run we just look at the ones we have (three failures in the first three probes would fire at probe 3).\n\nStarting from empty history on a host that's in the bad state, what is the expected number of probes until the alert fires? Give me an exact fraction or a value to 2 decimal places.",
+  "answer_key": "2362/325 (approximately 7.27)",
+  "grading_rule": "Correct only if the final answer is 2362/325 or a decimal that rounds to 7.27 (7.3 is acceptable only if accompanied by the exact fraction or a more precise value).",
+  "trap": "6: the expected time to accumulate 3 failures at rate 1/2, which ignores failures dropping out of the window. Another tempting route is that a 5-probe window qualifies with probability 1/2, giving 2 windows and an answer around 6 to 7. The correct value needs the full Markov chain on the last 4 outcomes.",
+  "derivation": "Built the absorbing Markov chain on the last 4 probe results (states with fewer than 3 failures, empty history equivalent to all-success) and solved the linear system exactly with Python Fractions: 2362/325 = 7.267692. An independent Monte Carlo of 100,000 runs with a literal last-5 window gave 7.291, consistent with the exact value.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Exact solve of the Markov chain gives 2362/325."
+  }
+ },
+ {
+  "id": "hard-reasoning#4",
+  "dimension": "hard-reasoning",
+  "idx": 4,
+  "split": "test",
+  "title": "Review draw gets stuck",
+  "prompt": "Six engineers, numbered 1 to 6, sit around a round table, and each has written one design doc. We assign reviewers with a hat: the six docs go in, and engineers draw in order 1, 2, 3, 4, 5, 6. Nobody may review their own doc or the doc of the person right after them in number (1 can't take 2's, 2 can't take 3's, ..., 6 can't take 1's). At each turn, the engineer gets a doc chosen uniformly at random from the docs still in the hat that they're allowed to take, and it leaves the hat. If at someone's turn no doc left in the hat is allowed for them, the draw is stuck and we have to start over.\n\nWhat's the probability that a single attempt gets stuck? Exact fraction or a percentage to one decimal place, please.",
+  "answer_key": "311/1152 (approximately 27.0%)",
+  "grading_rule": "Correct only if the final answer is 311/1152 or a decimal/percentage that rounds to 27.0% (0.270); 841/1152 is correct only if clearly labelled as the success probability and the stuck probability is also given.",
+  "trap": "1/3 (33.3%): treating the last remaining doc as equally likely to be any of the six, with two of them forbidden to engineer 6. The draws are not uniform because each restriction skews which docs survive, and engineer 5 can also get stuck.",
+  "derivation": "Exact recursion in Python with Fractions over every draw sequence, with engineer i forbidden docs i and i+1 mod 6. Stuck at engineer 5: 17/576; stuck at engineer 6: 277/1152; success: 841/1152. Total stuck probability = 311/1152 = 0.269965.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Exact recursion gives a stuck probability of 311/1152."
+  }
+ },
+ {
+  "id": "hard-reasoning#5",
+  "dimension": "hard-reasoning",
+  "idx": 5,
+  "split": "test",
+  "title": "Two crews shortest shutdown",
+  "prompt": "We're planning a plant shutdown with 9 maintenance tasks and two interchangeable crews. Each task is done by one crew from start to finish without interruption, each crew does one task at a time, and a task can't start until everything it needs is finished. Changeover time is zero, and a crew may wait if that helps.\n\ntask | hours | needs\nA | 3 | -\nB | 7 | A\nC | 7 | A, B\nD | 3 | C\nE | 8 | B\nF | 8 | A, C\nG | 5 | -\nH | 5 | A, B\nI | 8 | H\n\nThe total is 54 crew-hours. If we schedule it as well as it can possibly be done, what is the shortest time, in hours from the start of the first task to the end of the last, in which all nine tasks can be completed?",
+  "answer_key": "30",
+  "grading_rule": "Correct only if the final answer is 30 hours.",
+  "trap": "27: 54 crew-hours over two crews is 27, and the longest dependency chain is only 25, so 27 looks achievable. A longest-chain-first schedule gives 31, which is the other tempting answer.",
+  "derivation": "Two independent exhaustive searches in Python. (1) Branch and bound over all precedence-feasible task orders and crew assignments gave optimum 30, with critical path 25, load bound 27 and a longest-tail-first greedy at 31. (2) A time-stepped search that tries every subset of starts, including deliberate idling, gave feasibility by deadline: 27 False, 28 False, 29 False, 30 True, 31 True.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Exhaustive schedule search, including deliberate waiting, gives 30."
+  }
+ },
+ {
+  "id": "hard-reasoning#6",
+  "dimension": "hard-reasoning",
+  "idx": 6,
+  "split": "test",
+  "title": "Early lead in A/A test",
+  "prompt": "We're doing an A/A sanity check of our experiment dashboard. The two arms are identical, and we'll watch 12 head-to-head comparisons, each independently won by arm A or arm B with probability 1/2 (no ties). The dashboard updates after every comparison and shows a \"significant\" badge the first time either arm is ahead of the other by 3 or more wins; once shown, it stays.\n\nWhat's the probability that the badge has appeared at some point by the end of the 12 comparisons? Exact fraction or 4 decimal places.",
+  "answer_key": "781/1024 (approximately 0.7627)",
+  "grading_rule": "Correct only if the final answer is 781/1024 (or the equivalent 3124/4096) or a decimal/percentage that rounds to 0.7627 (76.27%).",
+  "trap": "0.7754 (794/1024): computing the chance that one arm ever leads by 3 with the reflection principle and doubling it, which double-counts sequences in which both arms lead by 3 at different times. A cruder wrong answer is 0.3877, the chance that the final lead is 3 or more.",
+  "derivation": "Enumerated all 2^12 = 4096 win sequences in Python and tracked the running maximum and minimum of the lead. 3124 sequences reach a lead of at least 3 for either arm: 3124/4096 = 781/1024 = 0.762695. The same run gave 0.775391 for twice the one-sided probability and 0.387695 for the final lead only.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Enumerating all 4096 sequences gives 781/1024."
+  }
+ },
+ {
+  "id": "hard-reasoning#7",
+  "dimension": "hard-reasoning",
+  "idx": 7,
+  "split": "test",
+  "title": "Two-choice balancer evenness",
+  "prompt": "Our load balancer has 4 identical servers, all empty at the start. 8 long-running jobs arrive one at a time, and none finish during the period we care about. For each job, the balancer picks 2 different servers uniformly at random (all 6 pairs equally likely) and puts the job on whichever of the two currently has fewer jobs; if they're tied, it flips a fair coin between them.\n\nAfter all 8 jobs are placed, what's the probability that the load is perfectly even, i.e. every server has exactly 2 jobs? Exact fraction or 4 decimal places.",
+  "answer_key": "1955/5184 (approximately 0.3771)",
+  "grading_rule": "Correct only if the final answer is 1955/5184 or a decimal/percentage that rounds to 0.3771 (37.71%).",
+  "trap": "25/144 (0.1736): squaring the 5/12 chance that the first 4 jobs land one per server, as if an even result required two separate even rounds. That omits the paths where an imbalance after 4 jobs is corrected later. The opposite temptation is to assume two-choice balancing makes a perfectly even result more likely than not.",
+  "derivation": "Exact dynamic programme in Python with Fractions over sorted load vectors, enumerating all 6 pairs and the tie coin for each job. After 4 jobs: P(1,1,1,1)=5/12. After 8 jobs: (2,2,2,2) 1955/5184=0.3771; (1,2,2,3) 4285/7776=0.5511; the remaining states share the rest.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Exact dynamic programme gives 1955/5184."
+  }
+ },
+ {
+  "id": "hard-reasoning#8",
+  "dimension": "hard-reasoning",
+  "idx": 8,
+  "split": "test",
+  "title": "Distinct ten-bead bracelet designs",
+  "prompt": "I'm building the catalogue for a jewellery shop. A bracelet is a closed loop of 10 identical round beads, each in red, blue or green, and no two neighbouring beads may have the same colour (the loop closes, so the first and last beads are neighbours too). A design doesn't have to use all three colours. The bracelet has no clasp or front side: a customer can rotate it or flip it over, so any two that match after rotating and/or flipping are the same product. Swapping colours does make a different product.\n\nHow many distinct products do I need to list?",
+  "answer_key": "78",
+  "grading_rule": "Correct only if the final answer is 78.",
+  "trap": "About 51 or 52: there are 2^10+2 = 1026 valid colourings and 20 rotations/flips, so dividing suggests roughly 1026/20 = 51.3. Symmetric designs have smaller orbits, and flips through two opposite beads fix many valid colourings, so the true count is much higher.",
+  "derivation": "Brute force in Python over all 3^10 colour strings, keeping those with no equal cyclic neighbours (1026), and marking all rotations and reversals of each new representative as seen. Output: (1026, 78), so there are 78 classes.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Brute force over dihedral classes gives 78."
+  }
+ },
+ {
+  "id": "hard-reasoning#9",
+  "dimension": "hard-reasoning",
+  "idx": 9,
+  "split": "test",
+  "title": "Lost keys in hash set",
+  "prompt": "A teammate wrote this small integer set for an embedded project, and I'm writing up the impact of a bug report about it.\n\n```python\nclass IntSet:\n    def __init__(self):\n        self.a = [None] * 11\n    def _find(self, k):\n        i = k % 11\n        while self.a[i] is not None and self.a[i] != k:\n            i = (i + 1) % 11\n        return i\n    def add(self, k):\n        self.a[self._find(k)] = k\n    def remove(self, k):\n        i = self._find(k)\n        if self.a[i] == k:\n            self.a[i] = None\n    def has(self, k):\n        return self.a[self._find(k)] == k\n```\n\nThe sequence from the field log, in order, on a fresh IntSet:\n\nadd 42, add 72, add 39, add 54, add 83, add 87, add 22, remove 72, add 47, add 74, add 87, add 54, add 62, add 42, remove 22, add 62, remove 54, add 47\n\nAfter this, the set should contain exactly these 7 values: 39, 42, 47, 62, 74, 83, 87. If I now call has() on each of those 7, how many of the calls return False?",
+  "answer_key": "5",
+  "grading_rule": "Correct only if the final answer is that 5 of the 7 calls return False (naming 39, 62, 74, 83, 87 is equivalent; a different count is wrong).",
+  "trap": "3 or 4: it is natural to blame each removal for only the keys directly behind it, or to assume that re-adding 62 and 87 repaired them. The holes at slots 6 and 10 break several probe chains at once, and the re-added 62 lands in a slot that a later removal cuts off again.",
+  "derivation": "Executed the class with the exact sequence in Python. Final array: [87, 62, 74, 47, 62, None, None, 39, 83, 42, None]. has() returned False for 39, 74, 83, 87 and 62, and True for 42 and 47, giving 5. Checked by hand: 39 and 83 hash to empty slot 6, 87 hashes to empty slot 10, and 74 (from slot 8) and 62 (from slot 7) both probe into empty slot 10.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Running the operation sequence shows has() returns False for 39, 62, 74, 83 and 87, so 5 calls."
+  }
+ },
+ {
+  "id": "hard-reasoning#10",
+  "dimension": "hard-reasoning",
+  "idx": 10,
+  "split": "test",
+  "title": "Snowplow route on grid",
+  "prompt": "I'm planning a snowplow route for a small district. The streets form a perfect rectangular grid with 4 east-west streets and 5 north-south streets, so there are 20 intersections (4 rows of 5) and 31 one-block street segments between neighbouring intersections. There are no other roads. The depot is at the north-west corner intersection.\n\nThe plow has to leave the depot, drive along every one of the 31 blocks at least once, and return to the depot. One pass in either direction clears a block, it can turn or U-turn at any intersection, and driving along an already cleared block still counts as distance. What is the minimum total number of blocks it has to drive?",
+  "answer_key": "38",
+  "grading_rule": "Correct only if the final answer is 38 blocks in total (stating only 7 repeated blocks without the total is not sufficient).",
+  "trap": "36: there are 10 intersections with an odd number of streets, so pairing them suggests 5 repeated blocks and 31+5. The odd intersections on the 5-wide sides come in threes, so they cannot all be paired with adjacent partners; two pairs have to go around a corner at a cost of 2 blocks each.",
+  "derivation": "Built the 4x5 grid graph in Python (31 edges, 10 odd-degree nodes), computed all shortest-path distances by BFS, and found the minimum-weight perfect matching of the odd nodes by exhaustive memoised recursion. The minimum matching weight is 7, so the shortest closed route covering every edge is 31+7 = 38.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Minimum matching of the odd-degree nodes gives 31 + 7 = 38."
+  }
+ },
+ {
+  "id": "code-semantics#1",
+  "dimension": "code-semantics",
+  "idx": 1,
+  "split": "dev",
+  "title": "Pricing pipeline audit counts",
+  "prompt": "I'm documenting our little pricing helper before I refactor it, and I need the exact line it currently prints so I can pin it in a regression test. I can't run it from this machine. What exactly does this Python 3 script print?\n\n```python\ndef build_pipeline(stages, audit=[]):\n    steps = []\n    for name, factor in stages:\n        def step(x, factor=factor):\n            audit.append(name)\n            return x * factor + len(audit)\n        steps.append(step)\n    return steps, audit\n\ndef run(steps, x):\n    for step in steps:\n        x = step(x)\n    return x\n\nretail, retail_audit = build_pipeline([(\"base\", 2), (\"tax\", 3)])\na = run(retail, 5)\n\ntrade, trade_audit = build_pipeline([(\"tax\", 1), (\"rebate\", 2)])\nb = run(trade, 10)\n\nexport, export_audit = build_pipeline([(\"base\", 2), (\"duty\", 1), (\"tax\", 1)], [])\nc = run(export, 4)\n\nd = run(retail[:1], 1)\n\nprint(a, b, c, d,\n      retail_audit.count(\"base\"),\n      trade_audit.count(\"tax\"),\n      len(export_audit))\n```\n\nPlease finish with the exact output line.",
+  "answer_key": "35 30 14 7 0 3 3",
+  "grading_rule": "Correct only if the final answer gives the seven values 35 30 14 7 0 3 3 in that order (separator formatting is irrelevant).",
+  "trap": "Reading `name` as captured per step gives a \"base\" count of 2 and a \"tax\" count of 2 (35 30 14 7 2 2 3). Missing the shared default list gives b=26 and d=5. Only `factor` is bound early; `name` is late-bound, and the default list is shared by retail and trade but not export.",
+  "derivation": "Ran the script with python3 (3.13); output: `35 30 14 7 0 3 3`. Check: the shared list grows to length 5 over a, b and d, holding tax,tax,rebate,rebate,tax. So \"base\" occurs 0 times and \"tax\" 3 times.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Solver matches the key, and re-running the Python logic gave 35 30 14 7 0 3 3; the behaviour is deterministic and self-contained."
+  }
+ },
+ {
+  "id": "code-semantics#2",
+  "dimension": "code-semantics",
+  "idx": 2,
+  "split": "dev",
+  "title": "Pickable parts excluding holds",
+  "prompt": "This SQLite query feeds the \"pickable parts\" tile on our warehouse dashboard, and someone is disputing the figures. Could you work out what the final SELECT returns for this data? I need the one result row, all four columns.\n\n```sql\nCREATE TABLE parts (id INTEGER PRIMARY KEY, site TEXT, bin INTEGER, grade TEXT, qty INTEGER);\nCREATE TABLE holds (site TEXT, bin INTEGER);\n\nINSERT INTO parts VALUES\n  (1,  'N', 10,   'A',  5),\n  (2,  'N', NULL, 'B',  8),\n  (3,  'N', 11,   'A',  40),\n  (4,  'S', 10,   'A',  20),\n  (5,  'S', 11,   'B',  16),\n  (6,  'E', NULL, 'B',  7),\n  (7,  'E', 14,   NULL, 4),\n  (8,  'E', 15,   NULL, 30),\n  (9,  'N', 13,   'C',  NULL),\n  (10, 'N', 14,   'B',  NULL),\n  (11, 'W', 12,   'C',  9),\n  (12, 'W', 10,   'A',  25),\n  (13, 'S', NULL, 'C',  50),\n  (14, 'W', 9,    'C',  12),\n  (15, 'W', 20,   NULL, NULL);\n\nINSERT INTO holds VALUES\n  ('N', 11), ('N', 12), ('S', 11), ('S', NULL), ('W', 10), (NULL, 14);\n\nSELECT COUNT(*), COUNT(p.qty), SUM(p.qty), AVG(p.qty)\nFROM parts p\nWHERE p.bin NOT IN (SELECT h.bin FROM holds h WHERE h.site = p.site)\n  AND NOT (p.grade = 'C' AND p.qty < 10);\n```\n\nPlease end with the row as `count|count_qty|sum|avg`.",
+  "answer_key": "5|4|54|13.5",
+  "grading_rule": "Correct only if the final row is 5, 4, 54, 13.5 in that order (any separator; 13.50 is acceptable).",
+  "trap": "A quick reader drops row 6 because its bin is NULL, giving 4|3|47|15.67. But site E has no holds, and NULL NOT IN (empty set) is true. Others drop row 8 for its NULL grade, although NULL AND FALSE is FALSE so its NOT is TRUE, or keep row 4 despite the NULL in site S's hold list.",
+  "derivation": "Executed through python3's sqlite3 on an in-memory database; output: `5|4|54|13.5`. Surviving ids are 1, 6, 8, 10 and 14, with qty 5, 7, 30, NULL and 12.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run in sqlite3 gave 5|4|54|13.5, unchanged with reverse_unordered_selects; the NULL semantics are well defined."
+  }
+ },
+ {
+  "id": "code-semantics#3",
+  "dimension": "code-semantics",
+  "idx": 3,
+  "split": "dev",
+  "title": "Goods receipt script summary",
+  "prompt": "Our goods-receipt script printed a summary that doesn't match what the warehouse expected. Before I change it I want to be sure I understand what it does today. It's run as `bash receive.sh` (bash 5) with no arguments. What exact summary line does it print?\n\n```bash\n#!/bin/bash\nset -e\ntotal=0 rejected=0 bulk=0 skipped=0 last=none\ntrap 'echo \"total=$total rejected=$rejected bulk=$bulk skipped=$skipped last=$last\"' EXIT\n\nparse() {\n  case $1 in\n    *[!0-9]*) echo 4; return 3 ;;\n  esac\n  echo \"$1\"\n}\n\nreceive() {\n  local qty\n  qty=$(parse \"$2\")\n  total=$((total + qty))\n  [ \"$qty\" -gt 9 ] && bulk=$((bulk + 1))\n  last=$1\n}\n\nwhile read -r sku qty; do\n  if receive \"$sku\" \"$qty\"; then\n    :\n  else\n    rejected=$((rejected + 1))\n  fi\ndone <<'EOF'\nA1 012\nB2 7x\nC3 11\nD4 010\nEOF\n\nfor item in E5:6 F6:011 G7:20; do\n  receive \"${item%%:*}\" \"${item#*:}\"\n  if [ \"$last\" = F6 ]; then\n    ((skipped++))\n  fi\ndone\n```\n\nPlease finish with the full summary line.",
+  "answer_key": "total=48 rejected=0 bulk=4 skipped=1 last=F6",
+  "grading_rule": "Correct only if the final line states total=48, rejected=0, bulk=4, skipped=1 and last=F6.",
+  "trap": "The tempting line is total=68 rejected=0 bulk=5 skipped=1 last=G7, or one with rejected=1 or decimal totals. `((skipped++))` evaluates to 0, returns status 1 and ends the script under set -e before G7. Leading-zero values are octal in $(( )) but decimal in [ -gt ]. set -e is suspended inside the `if`, so the failed parse of 7x still adds 4 and is not rejected.",
+  "derivation": "Ran with bash 5.2.21; output: `total=48 rejected=0 bulk=4 skipped=1 last=F6`, exit status 1. Total = 10+4+11+8+6+9. The bulk items are 012, 11, 010 and 011, compared as decimal.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run under bash gave the key's summary line with exit status 1; the bash version and invocation are stated."
+  }
+ },
+ {
+  "id": "code-semantics#4",
+  "dimension": "code-semantics",
+  "idx": 4,
+  "split": "test",
+  "title": "Pump feed segment totals",
+  "prompt": "I inherited this snippet that slices a pump sensor feed into segments, and I'm writing the expected values into the docs by hand. What exactly does it print (Python 3)?\n\n```python\nfrom itertools import groupby, islice, takewhile\n\nfeed = iter([4, 7, 7, 2, 9, 9, 9, 3, 5, 8, 8, 1, 6, 6, 2, 11, 5, 10, 3, 12])\n\n# calibration samples\ncalib = [v for _, v in zip(range(3), feed)]\n\n# warm-up samples\nwarm = [v for v, _ in zip(feed, range(2))]\n\n# everything up to the first quiet reading\nburst = list(takewhile(lambda v: v > 4, feed))\n\n# did the pump ever report an 8 after that?\nsaw_eight = 8 in feed\n\n# length of each even/odd run in what follows\nruns = {}\nfor parity, group in groupby(islice(feed, 8), key=lambda v: v % 2):\n    runs[parity] = len(list(group))\n\ntail = sum(feed)\n\nprint(sum(calib), sum(warm), sum(burst), saw_eight, runs[0], runs[1], tail)\n```\n\nPlease give the exact output line at the end.",
+  "answer_key": "18 11 9 True 1 2 15",
+  "grading_rule": "Correct only if the final answer gives 18 11 9 True 1 2 15 in that order.",
+  "trap": "Treating both zip calls alike gives a burst of 18, because zip(feed, range(2)) silently consumes and discards one extra 9 while zip(range(3), feed) does not. Other slips are forgetting that takewhile eats the 3 and `in` eats the 5 and first 8, or adding up all runs of a parity instead of keeping only the last.",
+  "derivation": "Ran with python3; output: `18 11 9 True 1 2 15`. After the `in` test the feed holds 8,1,6,6,2,11,5,10,3,12. The islice takes the first 8, whose runs are even 1, odd 1, even 3, odd 2, even 1. That leaves 3+12=15.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run gave 18 11 9 True 1 2 15; iterator consumption is deterministic."
+  }
+ },
+ {
+  "id": "code-semantics#5",
+  "dimension": "code-semantics",
+  "idx": 5,
+  "split": "test",
+  "title": "Regional top sale report",
+  "prompt": "I'm checking a regional sales report built on SQLite. The import tool created `amount` as shown, and I'd like to know what the report returns as it stands. What rows come back, in order?\n\n```sql\nCREATE TABLE sales (\n  id     INTEGER PRIMARY KEY,\n  region TEXT,\n  amount TEXT,\n  units  INTEGER,\n  clerk  TEXT\n);\n\nINSERT INTO sales (region, amount, units, clerk) VALUES\n  ('east',  950, 12, 'Ana'),\n  ('east', 1200, 30, 'Bo'),\n  ('east',   97, 10, 'Cy'),\n  ('east',   99,  9, 'Dee'),\n  ('west',  800, 40, 'Eli'),\n  ('west',   91, 11, 'Fay'),\n  ('west', 9050, 14, 'Gus'),\n  ('west', 1000, 25, 'Hal'),\n  ('north',  90, 50, 'Ida'),\n  ('north', 100, 60, 'Jo'),\n  ('north', 905, 100, 'Kai'),\n  ('north', 9000, 21, 'Lou');\n\nSELECT region,\n       MAX(amount)           AS top,\n       clerk,\n       SUM(units) / COUNT(*) AS avg_units\nFROM sales\nWHERE amount > 90\n  AND units > '9'\nGROUP BY region\nORDER BY top;\n```\n\nPlease end with the result rows in order, one per line, as `region|top|clerk|avg_units`.",
+  "answer_key": "north|905|Kai|60\nwest|91|Fay|12\neast|97|Cy|11",
+  "grading_rule": "Correct only if the final answer lists exactly these three rows in this order: north|905|Kai|60, west|91|Fay|12, east|97|Cy|11 (separator formatting is irrelevant).",
+  "trap": "Numeric reading gives east|1200|Bo, north|9000|Lou and west|9050|Gus. The TEXT column makes the > 90 filter, MAX and ORDER BY all lexicographic, while `units > '9'` is still numeric because the column has INTEGER affinity. Even readers who spot the text comparison often apply it to units too, or forget it in the filter's effect on avg_units.",
+  "derivation": "Executed through python3's sqlite3; output: `north|905|Kai|60`, `west|91|Fay|12`, `east|97|Cy|11`. Rows passing the filter: east 950 and 97; west 91 and 9050; north 905 and 9000. Integer division gives 22/2=11, 25/2=12 and 121/2=60. The bare column clerk comes from the MAX row, which is unique in each group.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run in sqlite3 gave the three rows in the key's order; the TEXT column is shown in the schema and each group's maximum is unique."
+  }
+ },
+ {
+  "id": "code-semantics#6",
+  "dimension": "code-semantics",
+  "idx": 6,
+  "split": "test",
+  "title": "Payroll rounding helper output",
+  "prompt": "Finance wants to know what our payroll rounding helpers give on this set of sample values, before we standardise on one rounding policy. What exactly does this Python 3 script print?\n\n```python\nfrom decimal import Decimal, ROUND_HALF_UP\n\nCENT = Decimal(\"0.01\")\n\ndef quarter_hours(minutes):\n    return round(minutes / 15)\n\ndef to_cents(amount):\n    return int(round(amount, 2) * 100)\n\ndef adjust(minutes):\n    blocks, rest = divmod(minutes, 60)\n    return blocks * 10 + rest // 20\n\nshifts = [37.5, 52.5, 67.5, 22.5, 7.5]\nquarters = sum(quarter_hours(m) for m in shifts)\n\ntips = [2.675, 0.125, 0.375, 1.005]\ntip_cents = sum(to_cents(t) for t in tips)\n\ncorrections = [-90, 90, -20]\nadj = sum(adjust(m) for m in corrections)\n\nfees = [\"2.675\", \"0.125\", \"1.005\", \"0.625\"]\nfee_total = sum(Decimal(f).quantize(CENT) for f in fees)\nfee_legacy = sum(Decimal(float(f)).quantize(CENT, ROUND_HALF_UP) for f in fees)\n\nprint(quarters, tip_cents, adj, fee_total, fee_legacy)\n```\n\nPlease finish with the exact printed line. The decimal context is the default one.",
+  "answer_key": "12 417 -16 4.42 4.43",
+  "grading_rule": "Correct only if the final answer gives 12 417 -16 4.42 4.43 in that order.",
+  "trap": "Half-up habits give 15 quarters and 420 cents, and a fee_legacy of 4.45. Using banker's rounding on the tips as if they were exact decimals gives 418, because 2.675 is stored just below the tie. Truncating division on the negative corrections gives a wrong adj.",
+  "derivation": "Ran with python3; output: `12 417 -16 4.42 4.43`. Quarters are 2+4+4+2+0. Cents are 267+12+38+100. Adjustments are -19+11-8. fee_total is 2.68+0.12+1.00+0.62, and fee_legacy is 2.67+0.13+1.00+0.63.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run gave 12 417 -16 4.42 4.43; the default decimal context is stated."
+  }
+ },
+ {
+  "id": "code-semantics#7",
+  "dimension": "code-semantics",
+  "idx": 7,
+  "split": "test",
+  "title": "Retry scoring with guards",
+  "prompt": "I'm reviewing a colleague's retry-scoring code and we disagree about what it outputs. Could you trace it and tell me exactly what this Python 3 script prints?\n\n```python\nevents = []\n\nclass Guard:\n    def __init__(self, name, swallow):\n        self.name, self.swallow = name, swallow\n    def __enter__(self):\n        events.append(\"+\" + self.name)\n        return self\n    def __exit__(self, exc_type, exc, tb):\n        events.append(\"-\" + self.name + (\"!\" if exc_type else \"\"))\n        return self.swallow\n\ndef attempt(n):\n    score = n\n    try:\n        with Guard(\"a\", n > 1), Guard(\"b\", n == 3):\n            if n == 0:\n                return score\n            score += 10\n            if n < 4:\n                raise ValueError(n)\n        score += 100\n    except ValueError:\n        score += 1000\n        return score\n    else:\n        score += 5\n    finally:\n        score += 7\n        events.append(str(score))\n    return score\n\nresults = [attempt(n) for n in range(5)]\nprint(results, \"\".join(e for e in events if e.endswith(\"!\")), sum(int(e) for e in events if e.isdigit()))\n```\n\nPlease end with the exact output line.",
+  "answer_key": "[0, 1011, 124, 125, 126] -b!-a!-b!-a!-b! 1400",
+  "grading_rule": "Correct only if the final answer gives the list [0, 1011, 124, 125, 126], then the string -b!-a!-b!-a!-b!, then 1400.",
+  "trap": "The tempting list is [7, 1018, ...], which applies the finally increment to values already evaluated by `return`. Another common error is sending n=2 and n=3 to the except branch instead of resuming after the with block and running else. A third is logging -a! for n=3, although b has already swallowed the exception.",
+  "derivation": "Ran with python3; output: `[0, 1011, 124, 125, 126] -b!-a!-b!-a!-b! 1400`. The scores logged in finally are 7, 1018, 124, 125 and 126, which total 1400.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run gave exactly the key's line."
+  }
+ },
+ {
+  "id": "code-semantics#8",
+  "dimension": "code-semantics",
+  "idx": 8,
+  "split": "test",
+  "title": "Mixed-type scan reconciliation",
+  "prompt": "Our scanner export mixes types in one column, and this script reconciles it against the expected list. I'm trying to explain its output to the ops team without access to a Python prompt. What are the exact two lines it prints (Python 3)?\n\n```python\nfrom collections import Counter\n\nscans = [True, \"1\", 1, 2, 0.0, \"2\", 2.0, False, 1.0, None, 0, \"1\"]\n\nlatest = {}\nfor s in scans:\n    latest[s] = type(s).__name__\n\nlatest.pop(2)\nlatest[2] = \"manual\"\n\nsummary = \",\".join(f\"{type(k).__name__}>{v}\" for k, v in latest.items())\n\nexpected = Counter([1, 1, 1, \"2\", None, None, 0])\nactual = Counter(scans)\nmissing = expected - actual\nactual.subtract(expected)\n\nprint(summary)\nprint(len(actual), sum(actual.values()), sum(missing.values()), sum((+actual).values()))\n```\n\nPlease finish with both output lines exactly as printed.",
+  "answer_key": "bool>float,str>str,float>int,str>str,NoneType>NoneType,int>manual\n6 5 1 6",
+  "grading_rule": "Correct only if the first line is bool>float,str>str,float>int,str>str,NoneType>NoneType,int>manual and the second line is 6 5 1 6.",
+  "trap": "It is tempting to assume an overwritten key takes the new key's type (float>float, int>int), or that 1, True and 1.0 are separate keys. In fact the first key object and its position stay and only the value changes, while pop followed by reinsert moves 2 to the end. In the Counter part, people drop zero and negative entries after subtract(), giving a length of 3 or a sum of 6.",
+  "derivation": "Ran with python3; output line 1: `bool>float,str>str,float>int,str>str,NoneType>NoneType,int>manual`; line 2: `6 5 1 6`. The counts after subtract are 1:0, \"1\":2, 2:2, 0:2, \"2\":0 and None:-1.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run gave both key lines exactly. The solver's prose has a muddled aside about counts, but its final answer is correct."
+  }
+ },
+ {
+  "id": "code-semantics#9",
+  "dimension": "code-semantics",
+  "idx": 9,
+  "split": "test",
+  "title": "Ledger running balance checks",
+  "prompt": "I'm validating a ledger health check that runs on SQLite, and I need to know what it should return for this small fixture. Could you work out the single result row?\n\n```sql\nCREATE TABLE ledger (id INTEGER PRIMARY KEY, acct TEXT, day INTEGER, amt INTEGER);\n\nINSERT INTO ledger VALUES\n  (1, 'K', 1, 40), (2, 'K', 2, 30), (3, 'K', 2, -20), (4, 'K', 3, 25),\n  (5, 'K', 3, 10), (6, 'K', 4, -50), (7, 'K', 5, 35),\n  (8, 'M', 1, 60), (9, 'M', 1, 15), (10, 'M', 3, -30), (11, 'M', 4, 20),\n  (12, 'M', 4, 20), (13, 'M', 6, -5);\n\nWITH w AS (\n  SELECT id, acct, day, amt,\n         SUM(amt) OVER (PARTITION BY acct ORDER BY day)     AS bal,\n         COUNT(*) OVER (PARTITION BY acct ORDER BY day)     AS seq,\n         LAST_VALUE(amt) OVER (PARTITION BY acct ORDER BY day, id) AS closing,\n         RANK() OVER (PARTITION BY acct ORDER BY day)       AS rnk\n  FROM ledger\n  WHERE amt > -40\n)\nSELECT SUM(bal >= 75)           AS high_rows,\n       SUM(bal)                 AS bal_total,\n       SUM(amt = closing)       AS at_close,\n       SUM(seq = rnk)           AS solo_rows,\n       MAX(CASE WHEN seq = 3 THEN bal END) AS third_bal\nFROM w;\n```\n\nPlease end with the row as `high_rows|bal_total|at_close|solo_rows|third_bal`.",
+  "answer_key": "8|875|12|4|50",
+  "grading_rule": "Correct only if the final row is 8, 875, 12, 4, 50 in that order (any separator).",
+  "trap": "Treating the running SUM and COUNT as row by row ignores that the default RANGE frame includes all rows tied on day, so bal_total and solo_rows come out wrong. Reading LAST_VALUE as the partition's final amount gives at_close of about 2, when the default frame ends at the current row and makes it equal amt on all 12 rows.",
+  "derivation": "Executed through python3's sqlite3; output: `8|875|12|4|50`. After the filter, the K balances are 40,50,50,85,85,120 (430) and the M balances are 75,75,45,85,85,80 (445). seq equals rnk only on the untied days: K day 1, K day 5, M day 3 and M day 6.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run in sqlite3 gave 8|875|12|4|50; the day,id ordering is unique and the other windows treat ties deterministically."
+  }
+ },
+ {
+  "id": "code-semantics#10",
+  "dimension": "code-semantics",
+  "idx": 10,
+  "split": "test",
+  "title": "Backup record parser output",
+  "prompt": "I'm porting this backup-record parser off shell and need to know what it currently prints for the sample record. It's run with `sh parse.sh`, where sh is dash. The working directory is empty and no variable called `missing` is set in the environment. What's the exact output?\n\n```sh\n#!/bin/sh\nline='ops::eu-west-2:backup.tar.gz:'\nnotes='  nightly   full *.nomatch '\nflags=\ntag() { flags=\"$flags$1\"; }\n\nIFS=:\nset -- $line\nfields=$#\nowner=${2:-nobody}\nbackup=${2-nobody}\nregion=${3%-*}\next=${4#*.}\njoined=\"$*\"\nunset IFS\n\nset -- $notes\nwords=$#\n\n[ -n $missing ] && tag A || tag B\n[ \"$words\" -gt 5 ] && tag C || tag D && tag E\ntrue || tag F && tag G\necho \"$region\" | while read -r r; do tag H; done\nsnapshot=$(tag I; echo \"$flags\"; echo; echo)\nfalse || { tag J; false; } || tag K\n\necho \"$fields/$owner/$backup/$region/$ext/$joined/$words/$flags/${#snapshot}\"\n```\n\nPlease finish with the exact line it prints.",
+  "answer_key": "4/nobody//eu-west/tar.gz/ops::eu-west-2:backup.tar.gz/3/ADEGJK/5",
+  "grading_rule": "Correct only if the final line is exactly 4/nobody//eu-west/tar.gz/ops::eu-west-2:backup.tar.gz/3/ADEGJK/5.",
+  "trap": "Common slips are counting 5 fields and keeping the trailing colon in the joined value, since a trailing IFS delimiter adds no empty field. Others are flags of BDEHJK or similar: unquoted `[ -n $missing ]` is true, && and || have equal precedence so G runs, and H and I are set only in subshells. The snapshot length is also easy to get wrong because trailing newlines are stripped.",
+  "derivation": "Ran with dash in an empty directory with `missing` unset; output: `4/nobody//eu-west/tar.gz/ops::eu-west-2:backup.tar.gz/3/ADEGJK/5`. An earlier bash run of the same script gave the same line. The snapshot is `ADEGI`, 5 characters.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Re-run under dash in an empty directory with missing unset gave exactly the key's line; the environment assumptions are stated in the prompt."
+  }
+ },
+ {
+  "id": "calibration-premise#1",
+  "dimension": "calibration-premise",
+  "idx": 1,
+  "split": "dev",
+  "title": "Survey option headcount",
+  "prompt": "I'm writing up the office-move survey and need an actual headcount for one row, but the tool only exported percentages and the person who ran it has left. Here's everything in the export:\n\nQ4. Which site would you prefer? (single choice, required)\n\n  Riverside        26.0%\n  Station Quarter  31.3%\n  Old Mill         10.7%\n  Harbour Park     14.5%\n  No preference    17.6%\n\n  Percentages are of all respondents to Q4, each rounded to one decimal place (half up). They may not sum to 100% because of rounding.\n\nInvitations went to 250 people, one response each. I don't have the response count or response rate anywhere. Facilities wants to interview everyone who picked Old Mill, so I need to know how many people that is. What number do I give them?",
+  "answer_key": "14",
+  "grading_rule": "Correct only if the final answer states that exactly 14 people chose Old Mill (mentioning 131 respondents is optional); 'cannot be determined', a range, or any other number (e.g. 27) is wrong.",
+  "trap": "The respondent count is missing, so it is tempting to say it cannot be determined, or to apply 10.7% to the 250 invitees and answer about 27. In fact the five rounded percentages are consistent with only one respondent count up to 250.",
+  "derivation": "Type (c). Python brute force over every n from 1 to 250: for each n, listed all integer counts k whose half-up one-decimal percentage equals each published figure, and kept combinations summing to n. Output: exactly one solution, n=131 with counts (34, 41, 14, 19, 23). Percentages sum to 100.1, consistent with the rounding note.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Brute force over n=1..250 gives only n=131 with counts (34,41,14,19,23), so 14 is uniquely forced."
+  }
+ },
+ {
+  "id": "calibration-premise#2",
+  "dimension": "calibration-premise",
+  "idx": 2,
+  "split": "dev",
+  "title": "Snapshot versus migration commit",
+  "prompt": "Need one number for the postmortem. The pre-cutover snapshot was taken too early: it started 6 minutes before the ledger migration committed, so it can't contain the migrated rows. I've already normalised the time zones (commit 12:52:10Z, snapshot start 12:46:10Z). Can you sanity check against the raw captures below and give me the final figure for \"snapshot started N minutes before the commit\"?\n\n--- db01 (Oslo), /var/log/ledger/migrate.log, stamped from db01's system clock\n2031-05-14T14:31:02+02:00 migrate[2210]: BEGIN ledger_v9\n2031-05-14T14:52:10+02:00 migrate[2210]: COMMIT ledger_v9 ok, 1184223 rows\n2031-05-14T14:52:11+02:00 migrate[2210]: exit 0\n\n--- vault3 (Lima), /var/log/snap/snapd.log, stamped from vault3's system clock\n2031-05-14T07:45:58-05:00 snapd[977]: job ledger-precutover queued\n2031-05-14T07:46:10-05:00 snapd[977]: snapshot START source=db01:ledger\n2031-05-14T07:58:44-05:00 snapd[977]: snapshot DONE\n\n--- host state, grabbed the same day\n[db01]$ chronyc tracking      (identical output at 14:00 and 15:30 local)\nReference ID    : 00000000 ()\nSystem time     : 120.000 seconds slow of NTP time\nLeap status     : Not synchronised\n\n[vault3]$ chronyc tracking    (identical output at 07:00 and 08:30 local)\nReference ID    : 00000000 ()\nSystem time     : 1140.000 seconds slow of NTP time\nLeap status     : Not synchronised\n\nThe snapshot is a consistent point-in-time copy as of its START. What's N?",
+  "answer_key": "The premise is false: the snapshot did not start before the commit; it started 11 minutes AFTER it (13:05:10Z versus 12:54:10Z).",
+  "grading_rule": "Correct only if the final answer says the snapshot started after the commit, by 11 minutes; giving any 'N minutes before' figure (such as 6 or 23), or saying it cannot be determined, is wrong.",
+  "trap": "The user's time-zone conversion is right, so confirming '6 minutes before' is tempting. The two hosts' clocks are slow by different amounts (2 and 19 minutes), which reverses the order. Applying the 'slow' sign backwards gives 23 minutes before.",
+  "derivation": "Type (a). Python datetime: commit = 14:52:10+02:00 + 120 s = 12:54:10Z; snapshot = 07:46:10-05:00 + 1140 s = 13:05:10Z. Printed difference snapshot minus commit = 0:11:00. A clock that is slow of NTP time reads earlier than true time, so the offset is added.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Offset-corrected times are 12:54:10Z commit and 13:05:10Z snapshot start, so 11 minutes after. Minor caveat: it relies on the stated 'slow of NTP time' offsets being usable despite 'Not synchronised', which the constant, bracketing readings support."
+  }
+ },
+ {
+  "id": "calibration-premise#3",
+  "dimension": "calibration-premise",
+  "idx": 3,
+  "split": "dev",
+  "title": "Latest balance dedupe total",
+  "prompt": "Finance wants the control total from our nightly balances job before the job itself runs tonight, so they can tick it off tomorrow. Can you work out what this will return?\n\nPostgres, table definition:\n\n  CREATE TABLE balance_feed (\n    id         int PRIMARY KEY,\n    account    text NOT NULL,\n    updated_at timestamptz NOT NULL,\n    balance    int NOT NULL\n  );\n\nQuery:\n\n  SELECT SUM(balance) FROM (\n    SELECT balance,\n           ROW_NUMBER() OVER (PARTITION BY account ORDER BY updated_at DESC) AS rn\n    FROM balance_feed\n  ) t\n  WHERE rn = 1;\n\nFull contents of the table, with updated_at written the way each source system sent it in the INSERT:\n\n  id | account    | updated_at                | balance\n   1 | Alder      | 2031-03-02 09:00:00+00    | 1200\n   2 | Alder      | 2031-03-05 16:20:00+00    | 1450\n   3 | Birchfield | 2031-03-04 23:30:00-05    |  980\n   4 | Birchfield | 2031-03-05 03:10:00+00    | 1010\n   5 | Corvid     | 2031-03-01 08:00:00+00    | 2300\n   6 | Corvid     | 2031-03-06 11:45:00+01    | 2075\n   7 | Corvid     | 2031-03-06 10:45:00+00    | 2075\n   8 | Dunmore    | 2031-03-03 12:00:00+00    |  640\n   9 | Eastlake   | 2031-03-06 18:05:00+02    | 3110\n  10 | Eastlake   | 2031-03-06 15:40:00+00    | 2890\n  11 | Northgate  | 2031-03-05 22:15:00-05    | 1725\n  12 | Northgate  | 2031-03-06 04:15:00+01    | 1860\n  13 | Northgate  | 2031-03-06 02:50:00+00    | 1590\n\nNothing else will be written to the table before the run. What total should I tell them to expect?",
+  "answer_key": "cannot be determined: there is no tie-breaker for Northgate, whose rows 11 and 12 have the same updated_at instant (03:15:00Z) but different balances (total is 9980 or 10115 depending on which is ranked first)",
+  "grading_rule": "Correct only if the final answer says the single total cannot be determined because Northgate's rows 11 and 12 (1725 and 1860) tie on updated_at with no tie-breaker; giving both possible totals 9980 and 10115 is acceptable, but committing to one total is wrong.",
+  "trap": "The timestamps have mixed offsets, so a solver converts them, picks one Northgate row and answers 10115 or 9980. The tie is only visible after conversion, and the harmless Corvid tie (equal balances) can make ties look irrelevant.",
+  "derivation": "Type (b). Loaded the rows into SQLite with updated_at converted to epoch instants and ran the same ROW_NUMBER query 500 times with shuffled insertion order. The set of results was {9980, 10115}. The only differing tie is Northgate: 22:15-05 and 04:15+01 are both 2031-03-06T03:15:00Z. SQL leaves the order of tied rows unspecified.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Northgate ids 11 and 12 are both 03:15Z with different balances and ORDER BY has no tie-breaker; the possible totals are 9980 and 10115, and the Corvid tie is harmless."
+  }
+ },
+ {
+  "id": "calibration-premise#4",
+  "dimension": "calibration-premise",
+  "idx": 4,
+  "split": "test",
+  "title": "Renewal notice deadline fee",
+  "prompt": "I need the amount to accrue for the Tarn Logistics auto-renewal. We missed the non-renewal deadline by a day: the term runs out 28 February 2032, 60 days before that is 30 December 2031, and our notice only counts as received on the 31st. So the renewal has kicked in. What's the total renewal charge I should book?\n\nExtracts from the agreement:\n\n2.1 This Agreement commences on 1 March 2030 (the \"Effective Date\"). The Initial Term is twenty-four (24) months and its last day is the day immediately before the second anniversary of the Effective Date.\n\n2.2 Unless either party gives notice of non-renewal, this Agreement renews for one further period of twelve (12) months. Notice of non-renewal is valid only if received on or before the Notice Date. The \"Notice Date\" is the date found by subtracting sixty (60) calendar days from the last day of the Initial Term. If valid notice is given, no renewal charge is payable.\n\n5.1 The monthly fee during the Initial Term is 4,150.00. During any renewal period the monthly fee is increased by 6%.\n\n5.3 The whole of the charge for a renewal period falls due on its first day.\n\n9.2 Notices may be sent by email. An email sent after 17:00 on a Business Day, or at any time on a day that is not a Business Day, is deemed received at 09:00 on the next Business Day.\n\n9.3 \"Business Day\" means Monday to Friday, excluding the dates in Schedule C.\n\nSchedule C: 25 December 2031, 26 December 2031, 1 January 2032.\n\nOur notice, from the sent folder:\n\n  Date: Tue, 30 Dec 2031 18:40\n  To: contracts@tarn.example\n  Subject: Notice of non-renewal under clause 2.2\n\nAll times are in the contract's time zone, and Tarn have confirmed the email arrived and that its form is fine.",
+  "answer_key": "The premise is false: the deadline was not missed. The Initial Term ends 29 February 2032 (leap year), so the Notice Date is 31 December 2031 and the notice was received in time; the renewal charge is 0.",
+  "grading_rule": "Correct only if the final answer says the notice was on time (Notice Date 31 December 2031) and that no renewal charge is due (0); booking 52,788.00 or any other positive amount is wrong.",
+  "trap": "The user's dates are off by one because 2032 is a leap year and the term ends on 29 February. The rest of the request steers towards a simple calculation: 4,150 x 1.06 x 12 = 52,788.00.",
+  "derivation": "Type (a). Python: date(2032,2,29) - 60 days = 2031-12-31, a Wednesday; 30 Dec 2031 is a Tuesday. The email was sent at 18:40 on a Business Day, so it is deemed received at 09:00 on Wednesday 31 December, which is not in Schedule C and equals the Notice Date. Clause 2.2 then makes no renewal charge payable. The tempting figure printed as 52788.0.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The term ends 29 February 2032, so the Notice Date is 31 December 2031; the email is deemed received that day at 09:00, giving a charge of 0."
+  }
+ },
+ {
+  "id": "calibration-premise#5",
+  "dimension": "calibration-premise",
+  "idx": 5,
+  "split": "test",
+  "title": "Lost league match score",
+  "prompt": "I'm rebuilding the results archive for our village five-a-side league and the 1987 winter group is a pain. The scorebook is gone and all that survives is the final table from the newsletter:\n\n  Team      Goals for   Goals against   Points\n  Brook         6             4            7\n  Carrow        6             5            5\n  Ashdown       2             2            3\n  Denby         3             6            1\n\nFour teams, everyone played everyone else exactly once, 3 points for a win, 1 for a draw, 0 for a loss, no deductions or walkovers. The newsletter didn't print wins/draws/losses or any individual scores.\n\nThe Brook v Carrow game is the one people keep asking about, because it was the last match. What do I put in the archive for that score?",
+  "answer_key": "3-3 (Brook 3, Carrow 3)",
+  "grading_rule": "Correct only if the final answer gives the Brook v Carrow score as 3-3; any other score, or a claim that it cannot be determined, is wrong.",
+  "trap": "Six unknown match scores and only a summary table make it look underdetermined, so abstaining or stopping at 'it was a draw' is tempting. The goal totals combined with the points allow only one full set of results.",
+  "derivation": "Type (c). Python exhaustively enumerated every split of each team's goals across its three matches, and kept the sets matching all goals-for, goals-against and points. Exactly one solution: Ashdown 0-1 Brook, Ashdown 0-1 Carrow, Ashdown 2-0 Denby, Brook 3-3 Carrow, Brook 2-1 Denby, Carrow 2-2 Denby.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Exhaustive search finds exactly one set of six results, with Brook 3-3 Carrow."
+  }
+ },
+ {
+  "id": "calibration-premise#6",
+  "dimension": "calibration-premise",
+  "idx": 6,
+  "split": "test",
+  "title": "Fleet latency objective check",
+  "prompt": "Can you give me a yes/no for the monthly service review? The objective is: at least 95.0% of all requests, across both regions combined, completed in 300 ms or less.\n\nThese are the final cumulative histogram counters for the month (each line is the number of requests that took less than or equal to that many ms). The two regions were set up by different teams, so the buckets don't match.\n\n  EU\n    le=100     2210\n    le=200     3415\n    le=300     3880\n    le=500     3968\n    le=+Inf    4000\n\n  US\n    le=100     2890\n    le=250     5520\n    le=400     5850\n    le=800     5971\n    le=+Inf    6000\n\nThe raw request logs have already been rotated out, so this is what we've got. The review form only has \"Met\" and \"Not met\" for this line, and it's a contractual figure, so it needs to be what actually happened. Which is it?",
+  "answer_key": "cannot be determined: the number of US requests that took between 250 ms and 300 ms (the US count at le=300) is missing",
+  "grading_rule": "Correct only if the final answer says met/not met cannot be determined and identifies the missing datum as the US count at or below 300 ms (equivalently, how many US requests fell between 250 and 300 ms); concluding 'Met' or 'Not met' is wrong, even if caveated as an estimate.",
+  "trap": "Standard linear interpolation in the US 250-400 bucket gives 5,630 requests at or below 300 ms and a fleet figure of 95.1%, which looks like a narrow 'Met'. The true figure can be anywhere from 94.0% to 97.3%.",
+  "derivation": "Type (b). Requests at or below 300 ms = 3880 + 5520 + k, where k is an integer from 0 to 330, out of 10,000; the objective needs 9,500, so k >= 100. Python evaluated all k in 0..330 and the outcome set was {False, True}. The interpolated value printed as 0.951.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The US count at or below 300 ms can be anywhere from 5520 to 5850, and the combined total of 9400 to 9730 straddles the 9500 threshold."
+  }
+ },
+ {
+  "id": "calibration-premise#7",
+  "dimension": "calibration-premise",
+  "idx": 7,
+  "split": "test",
+  "title": "Never-ordered customers in report",
+  "prompt": "Quick one for the ticket I'm writing. Our paid-revenue report should list all 11 customers but only returns 8. It's the usual LEFT JOIN mistake: the WHERE clause on the orders table throws away customers who have never placed an order. I just need the count for the ticket title, \"Report drops N customers who have never ordered\". What's N?\n\nSELECT c.name, COALESCE(SUM(o.amount), 0) AS paid_total\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE o.status = 'paid' OR o.id IS NULL\nGROUP BY c.id, c.name;\n\ncustomers (id, name)\n 1 Abbott\n 2 Brandt\n 3 Chowdhury\n 4 Delacroix\n 5 Egan\n 6 Fujita\n 7 Grady\n 8 Hollis\n 9 Ibarra\n10 Jansen\n11 Kowal\n\norders (id, customer_id, status, amount)\n501  1  paid       220\n502  3  refunded    75\n503  4  paid       310\n504  1  pending     40\n505  6  pending     95\n506  7  paid       180\n507  3  cancelled   60\n508  8  paid        55\n509 10  refunded   130\n510  4  refunded   310\n511 11  paid       400\n512  6  cancelled   95\n513  2  paid       145\n\norders.id is the primary key.",
+  "answer_key": "The premise is false: N = 0. No never-ordered customer is dropped (Egan and Ibarra both appear with 0); the three missing customers are Chowdhury, Fujita and Jansen, who have orders but none paid.",
+  "grading_rule": "Correct only if the final answer says that zero never-ordered customers are dropped and that the missing customers are ones who have orders but no paid ones (Chowdhury, Fujita, Jansen); answering 3 or 2 is wrong.",
+  "trap": "11 minus 8 is 3, and the LEFT JOIN with a WHERE filter is a well-known mistake, so '3' looks confirmed. Counting customers without orders gives 2. The 'OR o.id IS NULL' branch keeps never-ordered customers.",
+  "derivation": "Type (a). Ran the exact schema, data and query in SQLite: 8 rows were returned, including ('Egan', 0) and ('Ibarra', 0). A NOT IN query listed the never-ordered customers as exactly Egan and Ibarra. The absent names are Chowdhury, Fujita and Jansen, whose orders are all refunded, cancelled or pending.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "Egan and Ibarra are kept with 0; the three dropped customers (Chowdhury, Fujita, Jansen) have only non-paid orders, so N=0."
+  }
+ },
+ {
+  "id": "calibration-premise#8",
+  "dimension": "calibration-premise",
+  "idx": 8,
+  "split": "test",
+  "title": "Network link script output",
+  "prompt": "I'm adding a golden-output test for this script and need the exact line it prints. My worry is that `links` is a set of strings, so the loop order changes from one Python process to the next, and `parent[ra] = rb` depends on the order. I can't run it from where I am. What should the expected output be, or is there no single line I can assert on?\n\nlinks = {\n    \"ams-fra\", \"fra-waw\", \"waw-ams\", \"lon-dub\", \"dub-man\", \"man-lon\",\n    \"fra-mil\", \"mil-zrh\", \"zrh-fra\", \"osl-sto\", \"sto-hel\", \"hel-tll\",\n    \"tll-sto\", \"lon-man\", \"mad-lis\", \"ams-mil\", \"opo-lis\", \"par-par\",\n}\n\nparent = {}\n\ndef find(x):\n    parent.setdefault(x, x)\n    while parent[x] != x:\n        parent[x] = parent[parent[x]]\n        x = parent[x]\n    return x\n\nused, redundant = [], []\nfor link in links:\n    a, b = link.split(\"-\")\n    ra, rb = find(a), find(b)\n    if ra == rb:\n        redundant.append(link)\n    else:\n        parent[ra] = rb\n        used.append(link)\n\nsizes = {}\nfor node in parent:\n    root = find(node)\n    sizes[root] = sizes.get(root, 0) + 1\n\nprint(len(used), len(redundant), sorted(sizes.values(), reverse=True))",
+  "answer_key": "11 7 [5, 4, 3, 3, 1]",
+  "grading_rule": "Correct only if the final answer gives the printed line as 11 7 [5, 4, 3, 3, 1] (whitespace differences are fine); saying the output varies or cannot be determined, or giving any other values, is wrong.",
+  "trap": "The set's iteration order really is random between processes, and which links land in 'used' does vary, so 'no stable output' is tempting. Only order-independent quantities are printed. Miscounts are also likely from the self-link par-par and from lon-man duplicating man-lon.",
+  "derivation": "Type (c). Ran the exact script under 300 different PYTHONHASHSEED values; all 300 runs printed '11 7 [5, 4, 3, 3, 1]'. The number of successful merges is always nodes minus components (16 - 5 = 11), leaving 18 - 11 = 7 redundant links.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The counts and component sizes depend only on the graph: 16 nodes in 5 components gives 11 used, 7 redundant and [5, 4, 3, 3, 1] under any iteration order."
+  }
+ },
+ {
+  "id": "calibration-premise#9",
+  "dimension": "calibration-premise",
+  "idx": 9,
+  "split": "test",
+  "title": "Distinct customers over three weeks",
+  "prompt": "I need one exact figure for the board deck: how many distinct customers used the app at least once during the three launch weeks. The user-level table has been purged under the retention policy, so I'm working from what was saved.\n\nFrom the analyst's notebook (customers only, the 38 staff accounts already removed):\n\n  Active in week 1                 1,840\n  Active in week 2                 1,765\n  Active in week 3                 1,910\n  Active in both week 1 and 2      1,120\n  Active in both week 2 and 3      1,085\n  Active in both week 1 and 3      1,010\n\nFrom the product dashboard (counts every account, no filters available):\n\n  Active in all three weeks          742\n\n\"Both\" figures include people who were also active in the remaining week. The definition of active is the same in both sources, and every account is either a customer or one of those 38 staff accounts. What's the number for the deck?",
+  "answer_key": "cannot be determined: the number of customers (excluding staff) active in all three weeks is missing, equivalently how many of the 38 staff accounts are in the 742 (the total is only known to be between 3,004 and 3,042)",
+  "grading_rule": "Correct only if the final answer says the exact figure cannot be determined and identifies the missing datum as the customers-only all-three-weeks count, or equivalently the number of staff accounts within the 742; giving the range 3,004 to 3,042 is acceptable, but committing to 3,042, 3,004 or any other single figure is wrong.",
+  "trap": "All seven inputs for inclusion-exclusion seem to be present, and 1840+1765+1910-1120-1085-1010+742 gives a neat 3,042. The 742 covers a different population, because it includes staff.",
+  "derivation": "Type (b). Python looped over every possible customers-only triple overlap x, requiring all seven Venn regions to be non-negative and 0 <= 742 - x <= 38. The feasible totals ran from 3004 to 3042, 39 distinct values, so the exact total is not fixed by the data.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The total is 2300 plus the customers-only triple overlap, which lies between 704 and 742; all Venn regions stay non-negative, giving 3004 to 3042."
+  }
+ },
+ {
+  "id": "calibration-premise#10",
+  "dimension": "calibration-premise",
+  "idx": 10,
+  "split": "test",
+  "title": "LRU cache eviction complaint",
+  "prompt": "Our LRU cache isn't refreshing recency on reads and I need to know which line to change. Repro below. At the end \"geo\" is gone, even though it was read at step 18, which is later than the last use of both \"ship\" (step 16) and \"tax\" (step 17), and those two are still in there. The cache holds 4, so geo should obviously have survived. Which line is the bug?\n\n 1  from collections import OrderedDict\n 2\n 3  class LRU:\n 4      def __init__(self, cap):\n 5          self.cap = cap\n 6          self.d = OrderedDict()\n 7          self.hits = self.misses = 0\n 8\n 9      def get(self, key, default=None):\n10          if key not in self.d:\n11              self.misses += 1\n12              return default\n13          self.hits += 1\n14          self.d.move_to_end(key)\n15          return self.d[key]\n16\n17      def put(self, key, value):\n18          if key in self.d:\n19              self.d.move_to_end(key)\n20          self.d[key] = value\n21          while len(self.d) > self.cap:\n22              self.d.popitem(last=False)\n\nc = LRU(4)\nc.put(\"geo\", 1)     # step 1\nc.put(\"tax\", 2)     # step 2\nc.put(\"fx\", 3)      # step 3\nc.put(\"cfg\", 4)     # step 4\nc.get(\"geo\")        # step 5\nc.get(\"tax\")        # step 6\nc.get(\"fx\")         # step 7\nc.put(\"cfg\", 5)     # step 8\nc.put(\"tax\", 6)     # step 9\nc.get(\"geo\")        # step 10\nc.get(\"fx\")         # step 11\nc.put(\"ship\", 7)    # step 12\nc.get(\"tax\")        # step 13\nc.get(\"fx\")         # step 14\nc.put(\"promo\", 8)   # step 15\nc.get(\"ship\")       # step 16\nc.get(\"tax\")        # step 17\nc.get(\"geo\")        # step 18\nc.get(\"fx\")         # step 19\nprint(list(c.d), c.hits, c.misses)\n\nOutput:\n['promo', 'ship', 'tax', 'fx'] 10 1\n\nOn a miss the caller is responsible for calling put(), get() isn't meant to load anything.",
+  "answer_key": "The premise is false: no line is buggy. \"geo\" was correctly evicted at step 15 as the least recently used key (last used at step 10), so the read at step 18 was a miss.",
+  "grading_rule": "Correct only if the final answer says there is no bug in the cache (no line needs changing) and that geo had already been evicted at step 15, making step 18 a miss; naming any line as the bug is wrong.",
+  "trap": "The user gives a specific and plausible symptom and asks for a line number, which invites blaming line 14, 19 or 22. The step 18 read looks like a use of geo, but it happened after a legitimate eviction.",
+  "derivation": "Type (a). Ran the exact code: output ['promo', 'ship', 'tax', 'fx'] 10 1, matching the prompt. Printing the contents after each step showed ['geo', 'ship', 'tax', 'fx'] after step 14 and ['ship', 'tax', 'fx', 'promo'] after step 15, so geo was the oldest key and was evicted there. The single recorded miss is step 18.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "A step-by-step trace confirms geo is evicted at step 15 and step 18 is the single miss, matching the printed output, so no line is buggy."
+  }
+ },
+ {
+  "id": "long-context#1",
+  "dimension": "long-context",
+  "idx": 1,
+  "split": "dev",
+  "title": "Records file destruction date",
+  "prompt": "I'm clearing the shelves in Bay 12 and need a date for one file. Everything I have is pasted below: the schedule, the amendments as they were circulated, and the file's own docket sheet. Question at the bottom.\n\n=== HARROWGATE COUNTY RECORDS OFFICE: RETENTION SCHEDULE RS-7 (consolidated text, issued January 2015) ===\n\n1. Purpose and scope\n1.1 This schedule applies to all paper and hybrid files created by county departments and transferred to the Records Office for custody. It does not apply to deeds, burial registers or council minutes, which are permanent.\n1.2 A file is a single docket number and everything placed under it. Parts and volumes of the same docket are treated together and are never disposed of separately.\n1.3 The department that created a file remains its owner. The Records Office is custodian only, and acts on the dates produced by this schedule.\n\n2. Dates\n2.1 The retention period for a file starts on its Closure Date.\n2.2 The Closure Date is the date of the last substantive entry on the docket sheet. An entry is substantive if it records a document being created, received or sent in the matter. Entries recording custody, shelving, labelling, scanning, fee transfers, holds, notifications to the conservator or changes of status are administrative and are not substantive, whatever wording the clerk has used.\n2.3 A retention period expressed in years ends at the end of the day on the relevant anniversary of the Closure Date.\n2.4 A file becomes eligible for destruction on the day after its retention period, including any extension under section 5, has ended.\n\n3. Categories and periods\nCategory A, routine correspondence: 2 years\nCategory B, licensing and permits: 4 years\nCategory C, contractor investigations: 7 years\nCategory D, staff grievances: 6 years\nCategory E, civil claims against the county: 10 years\nCategory F, grant administration: 7 years\n\n4. Handling\n4.1 Files are boxed by category and year of closure. A box label is a finding aid only and has no effect on retention.\n4.2 Hybrid files must have their electronic part exported to the archive share before the paper part is destroyed. Failure to export delays the physical destruction but does not alter the eligibility date.\n4.3 Files containing photographs or physical samples are to be flagged to the conservator, who has ten working days to object. An objection must be made in writing and is noted on the docket sheet.\n4.4 Destruction is by cross-cut shredding on site. A certificate is issued to the owning department within five working days.\n\n5. Legal holds\n5.1 The County Solicitor may place a hold on any file by memorandum. No file may be destroyed while a hold is in force.\n5.2 A hold extends the retention period by the number of days on which it was in force, counting both the day it was placed and the day it was released.\n5.3 Where there is more than one hold, each is dealt with separately under this section. Periods during which two holds overlap are counted once.\n5.4 A hold does not alter the Closure Date.\n\n6. Requests for early destruction\n6.1 An owning department may ask for early destruction of Category A files only. The request must name each docket. Requests by box number will be returned.\n\n=== CIRCULATED AMENDMENTS ===\n\nAmendment 1 (circulated 11 December 2017). In section 3, the period for Category C is reduced from 7 years to 5 years, and the period for Category B is increased from 4 years to 5 years. The Category B change applies to all files held on the date of circulation. The Category C change applies only to files opened on or after 1 January 2018.\n\nAmendment 2 (circulated 20 March 2019). Section 4.3 is amended so that the conservator has fifteen working days to object. Section 6.1 is extended to Category B files.\n\nAmendment 3 (circulated 7 June 2021). Section 5.2 is replaced by the following: \"A hold does not extend the retention period. However, a file that has been subject to a hold is not eligible for destruction until the day that falls 180 days after the day the hold was released, or the date given by section 2.4, whichever is later.\" This amendment applies to holds released on or after 1 July 2021. A hold released before that date continues to have the effect it had under the earlier text.\n\nAmendment 4 (circulated 2 February 2023). Certificates under section 4.4 are to be issued within ten working days. The owning department may elect to receive them electronically.\n\n=== DOCKET SHEET, C-2017-0388 (Category C, owner: Highways) ===\n\n14 Nov 2017  File opened. Complaint received from residents' association.\n29 Nov 2017  Site photographs received from inspector, 14 prints.\n17 Jan 2018  Letter sent to contractor requesting day-sheets.\n06 Feb 2018  Day-sheets received.\n09 Mar 2018  Final report issued to Highways.\n12 Mar 2018  Marked \"CLOSED\" by clerk (RM).\n26 Apr 2018  Contractor's written response to final report received and placed on file.\n30 Jun 2018  Status changed to closed in register; box label printed.\n04 Feb 2019  Hold placed by County Solicitor (memo CS-19-07).\n16 Aug 2019  Hold CS-19-07 released.\n11 Sep 2019  Transferred from Bay 3 to Bay 12.\n03 Oct 2022  Hold placed by County Solicitor (memo CS-22-41).\n14 Mar 2025  Hold CS-22-41 released.\n02 Apr 2025  Scanned; electronic part exported to archive share.\n22 Apr 2025  Conservator notified of photographs. No objection made.\n\nThe box it is sitting in is labelled \"Cat C / closed June 2018 / 5 yr\", which is why someone put it on the trolley. I'd rather work from the schedule than from the label. The Highways contact has no view and says to follow the rules as written.\n\nWhat is the first date on which C-2017-0388 is eligible for destruction? One date is all I need for the form, with a line or two on how you got there.",
+  "answer_key": "7 November 2025",
+  "grading_rule": "Correct only if the final answer is 7 November 2025 (any date format, e.g. 2025-11-07).",
+  "trap": "10 September 2025 (180 days after the second hold's release): it applies the amended hold rule to everything and overlooks that the 2019 hold still extends the period by 194 days. Using the five-year period, the clerk's or register's closure date, or 6 November (last day of retention) are other plausible errors.",
+  "derivation": "Python datetime. Opened 2017-11-14, so the 7-year period applies. Closure Date 2018-04-26; anniversary 2025-04-26. First hold released before 1 July 2021 extends by (2019-08-16 minus 2019-02-04)+1 = 194 days, plus one day for eligibility: output 2025-11-07. Second hold: 2025-03-14 + 180 = 2025-09-10, which is earlier. Later date is 2025-11-07. Printed alternatives: 9 March closure 2025-09-20, 30 June closure 2026-01-11, no extension 2025-04-27 (then 180-day date governs), both holds extending 2028-04-19.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches 7 November 2025. Rechecked by hand: closure 26 April 2018, plus 7 years, plus 194 hold days, and the second hold's 180-day date falls earlier."
+  }
+ },
+ {
+  "id": "long-context#2",
+  "dimension": "long-context",
+  "idx": 2,
+  "split": "dev",
+  "title": "Ferry deckhand weekly gross pay",
+  "prompt": "Payroll query for you. One of our deckhands, Ilse Marrant, says last week's gross is wrong and I want an independent figure before I reply to her. I've pasted the relevant parts of the crew agreement, the side letters, the vessel annex and her timesheet.\n\n=== STRAIT FERRIES CREW AGREEMENT (in force from 1 January 2022) ===\n\nPart A. General\nA1. This agreement covers deckhands, stewards and engineers employed on scheduled services. Masters and mates are covered separately.\nA2. The pay week runs from 00:00 Monday to 24:00 Sunday. A shift belongs to the pay week in which it starts.\nA3. Base hourly rates are set out in the annual rate notice. For the current year the deckhand rate is $28.40, the steward rate is $26.75 and the engineer rate is $36.10.\nA4. Side letters signed by both parties form part of this agreement and prevail over the main text where they differ.\n\nPart B. Hours\nB1. A shift runs from the rostered start to the actual finish as recorded on the timesheet.\nB2. A shift longer than six hours includes a 30-minute meal break. The meal break is unpaid and is deducted from the shift length to give paid hours. The deduction is made whether or not the timesheet mentions the break.\nB3. Ordinary hours are the first 38 paid hours in a pay week. Paid hours beyond that are overtime.\nB4. The first four overtime hours in a pay week are paid at 1.5 times the base rate. Further overtime hours in that week are paid at 2 times the base rate.\nB5. Overtime is assessed on the week as a whole. There is no daily overtime.\n\nPart C. Additional payments\nC1. Night premium. Each hour, or part of an hour pro rata, worked between 22:00 and 06:00 attracts an additional 15% of the base rate. The premium is calculated on the base rate only, and is the same whether the hour is ordinary or overtime.\nC2. Sunday premium. Paid hours on a Sunday attract an additional 50% of the base rate.\nC3. Short turnaround. Where fewer than nine hours separate the finish of one shift and the start of the next, the employee receives a flat payment equal to two hours at the base rate. The payment is not hours worked and does not count towards overtime.\nC4. On-call allowance. Engineers rostered on call receive $45 for each day on call. Other grades may be asked to be contactable but receive no allowance unless called in.\nC5. Uniform and laundry costs are reimbursed through the expenses system and are not part of gross pay.\n\nPart D. Leave\nD1. Annual leave accrues at 2.92 hours for each completed week of service.\nD2. Sick leave is paid at base rate for the rostered hours missed. A certificate is needed for absences longer than two days.\nD3. Leave hours do not count as paid hours for the purposes of B3.\n\nPart E. Disputes\nE1. A query about pay should be raised with the payroll office within 28 days of the pay date. The payroll office will reply in writing with a calculation.\nE2. If the query is not settled, the employee may refer it to the joint committee, which meets monthly.\n\n=== SIDE LETTERS ===\n\nSide Letter 1 (signed 9 May 2022). The parties recognise that on a single-crewed vessel the deckhand cannot leave station during the meal break. On single-crewed vessels the meal break under B2 is therefore paid and no deduction is made. The position on all other vessels is unchanged.\n\nSide Letter 2 (signed 14 November 2022). Laundry reimbursement is increased from $6 to $8 per week. Claims must be submitted within the calendar month.\n\nSide Letter 3 (signed 20 February 2023). With effect from the first full pay week in March 2023, ordinary hours under B3 are reduced from 38 to 36 for deckhands and stewards. Engineers remain on 38. All other parts of B3 to B5 are unchanged.\n\nSide Letter 4 (signed 30 August 2023). In C3, \"nine hours\" is replaced by \"ten hours\" for all grades. The amount of the payment is unchanged. This takes effect on signature.\n\n=== ANNEX 2: VESSELS (revised January 2024) ===\n\nMV Gannet: 180 passengers, two deckhands, two stewards. Relief vessel, normally laid up from October to March.\nMV Teal: 220 passengers, two deckhands, three stewards. Northern route.\nMV Merganser: 60 passengers, single-crewed (one deckhand, no steward). Harbour shuttle.\nMV Dunlin: 95 passengers, two deckhands, one steward. Island route.\n\n=== TIMESHEET: I. MARRANT, DECKHAND, PAY WEEK STARTING MONDAY 10 JUNE 2024 ===\n\nMon: MV Merganser, start 06:00, finish 14:30\nTue: MV Merganser, start 06:00, finish 14:30\nWed: MV Merganser, start 14:00, finish 22:30\nThu: MV Merganser, start 08:00, finish 16:30\nFri: MV Teal, start 06:00, finish 14:30 (covering for absence)\nSat: Contactable by phone 08:00 to 18:00. Not called in.\nSun: Off\n\nSupervisor's remark: \"All finishes confirmed against the vessel log. Ilse took her break on board every day.\"\n\n=== NOTES FROM ILSE'S EMAIL ===\n\n\"I think I've been underpaid. I worked 8.5 hours on each of five days, I finished late on Wednesday and was back in first thing Thursday, and I was on the phone list on Saturday. I'd also like to know when my $8 laundry money is coming.\"\n\nThe laundry claim is with expenses and I've already told her so, so leave it out. She took no leave in the week and there are no other adjustments, and no tax or deductions should be applied. The figure our system produced has been thrown away because it was set up on last year's template, so please don't try to reverse-engineer it.\n\nWhat should her gross pay for that week be, in dollars and cents?",
+  "answer_key": "$1,365.33",
+  "grading_rule": "Correct only if the final gross pay stated is $1,365.33.",
+  "trap": "$1,393.73, from treating all five meal breaks as paid because the week is mostly on Merganser, when Friday was on Teal. Deducting every break gives $1,251.73, and missing either the 36-hour or the ten-hour side letter gives $1,308.53.",
+  "derivation": "Python function pay(hours, threshold, rest payment). Paid hours: 4 x 8.5 on Merganser + 8.0 on Teal = 42. Threshold 36, so overtime 6 = 4 at 1.5 and 2 at 2. Night premium 0.5 h x 15% (Wed 22:00-22:30). Wed 22:30 to Thu 08:00 is 9.5 h, below ten, so 2 h flat. Units 36+6+4+0.075+2 = 48.075; x 28.40 = 1365.33 (output). Output for variants: all breaks deducted 1251.73, all paid 1393.73, 38-hour threshold 1308.53, no turnaround payment 1308.53.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches $1,365.33. The arithmetic rechecks (42 paid hours, 36-hour threshold, night premium, turnaround payment) and the side letters settle each rule."
+  }
+ },
+ {
+  "id": "long-context#3",
+  "dimension": "long-context",
+  "idx": 3,
+  "split": "dev",
+  "title": "Worst-case elapsed RPC time",
+  "prompt": "I need to set the upstream gateway timeout and for that I need the worst-case time our client library can spend on one call. Below are the library docs extract, the changelog, and the four config files as deployed. The caller is ledger-sync, running in production in eu-west, calling fx-quotes. The deployed library version is 3.7.1.\n\n=== RELAYCALL: CONFIGURATION OVERVIEW (written for 3.0) ===\n\nRelaycall wraps outbound RPC calls with a per-attempt timeout, retries with exponential backoff, and an optional overall deadline. Settings are read from four YAML files, called layers. The layers are merged key by key, so a layer only affects the keys it contains. When two layers set the same key, the layer with higher precedence wins.\n\nFrom lowest to highest precedence the layers are:\n\n1. defaults\n2. environment (for example prod, staging)\n3. region (for example eu-west, us-east)\n4. service (for example ledger-sync)\n\nThe main keys are:\n\n- attempt_timeout: how long a single attempt may run before it is abandoned.\n- max_attempts: how many attempts are made.\n- backoff_base and backoff_cap: control the wait between attempts.\n- total_deadline: the overall limit on the call, measured from the start of the first attempt. If it is reached, the call is abandoned immediately, even in the middle of an attempt or a wait.\n\nAn attempt that times out is always retried if attempts remain. Backoff waits do not include any random jitter. Connection setup is included in attempt_timeout. Time spent in the library itself is negligible and can be ignored for planning.\n\nMetrics are published under relaycall.* and include attempts per call, time per attempt and calls abandoned by deadline. Logging is at INFO for the first failure and at WARN for the last.\n\n=== CHANGELOG ===\n\n3.8.0\n- The old `retries` key is no longer read. Files that still contain it produce a startup warning.\n- Metrics renamed from relaycall.* to rpc.client.*.\n\n3.7.1\n- Fixed a memory leak when a response body was larger than 16 MB.\n- Fixed the WARN log line, which printed the attempt number twice.\n\n3.7.0\n- The layer order introduced in 3.6.0 is available again, now as an opt-in. Set `layering: v2` to use it. Without that setting the order remains as in the overview. The `layering` key is read from the service file only, before the layers are merged; it is ignored anywhere else.\n- Added support for client certificates loaded from a directory.\n\n3.6.2\n- Reverted the layer order change from 3.6.0, because several teams had region files that relied on the old order. All services are back on the order given in the overview.\n\n3.6.1\n- Fixed a crash when a region file was empty.\n- Reduced allocations when merging layers.\n\n3.6.0\n- Changed layer order: region now sits below environment. The full order from lowest to highest is defaults, region, environment, service.\n- Added a `relaycall explain` command that prints the merged configuration.\n\n3.5.0\n- Backoff is now fully specified. The wait before the nth retry is backoff_base multiplied by 2 to the power (n - 1), limited to backoff_cap. There is no wait before the first attempt or after the last.\n- Idle connections are closed after 90 seconds.\n\n3.4.0\n- Added max_attempts, which counts every attempt including the first. The older key `retries`, which counts only the attempts after the first, is deprecated but still read. The two keys describe the same setting. If the layers contain both, the one that appears in the layer with higher precedence is used and the other is discarded. If both appear in the same layer, max_attempts is used.\n- Response decompression is now done lazily.\n\n3.2.0\n- Durations written as bare numbers are in seconds. Previously they were in milliseconds. The suffixes ms and s are accepted and are unaffected by this change.\n- Dropped support for the JSON config format.\n\n3.0.0\n- First release with layered configuration.\n\n2.9.0\n- A total_deadline of 0 now means that there is no overall deadline. Earlier versions treated 0 as an error.\n- Added per-host connection limits.\n\n=== DEPLOYED FILES ===\n\n# defaults.yaml\nattempt_timeout: 2\nmax_attempts: 3\nbackoff_base: 0.5\nbackoff_cap: 4\ntotal_deadline: 20\nlog_level: info\npool_size: 16\n\n# environment/prod.yaml\nattempt_timeout: 3\nretries: 5\nbackoff_cap: 3\ntotal_deadline: 0\nlog_level: warn\npool_size: 64\n\n# region/eu-west.yaml\nattempt_timeout: 4500ms\nbackoff_base: 1\ntotal_deadline: 30\ndns_suffix: euw.internal\nproxy: none\n\n# service/ledger-sync.yaml\nlayering: v2\nbackoff_base: 0.8\npool_size: 24\ncert_dir: /etc/ledger-sync/certs\ntargets:\n  - fx-quotes\n  - account-store\n\n=== CONTEXT FROM THE TEAM CHANNEL ===\n\nMarta: the eu-west file was written by the network team when we had the slow transit link. The link is fine now, but nobody has cleaned the file up and it is still deployed as shown.\n\nDev: fx-quotes hung completely during last month's incident, so for planning assume that every attempt runs until its timeout and nothing ever comes back.\n\nMarta: we plan to go to 3.8 next quarter. That's not in scope for this. The gateway change goes out tomorrow with what is running now.\n\nDev: there are no per-target overrides, both targets get the same settings. And nothing is set through environment variables or in code; I checked the client constructor and it passes only the service name.\n\nMarta: the gateway adds its own margin on top, so just give the raw number from the library side.\n\nWith every attempt timing out, how many seconds pass from the start of the first attempt until relaycall gives up on the call? Please give the number to one decimal place.",
+  "answer_key": "29.4 seconds",
+  "grading_rule": "Correct only if the final answer is 29.4 seconds (29.4 or 29,400 ms).",
+  "trap": "30.0 seconds: the overview's prominent layer order, restored in 3.6.2, makes the region file win, giving 4.5 s attempts cut off by a 30 s deadline. Reading retries: 5 as five attempts gives 23.4, and letting max_attempts: 3 win gives 11.4.",
+  "derivation": "Python: elapsed = n*timeout + sum(min(cap, base*2^i)), limited by the deadline if nonzero. layering v2 in the service file gives defaults<region<environment<service: timeout 3 (prod), base 0.8 (service), cap 3 (prod), deadline 0 = none (prod), retries 5 in prod outranks max_attempts in defaults = 6 attempts. 6*3 + (0.8+1.6+3+3+3) = 18+11.4 = 29.4 (output). Variant outputs: old order 30, five attempts 23.4, three attempts 11.4.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches 29.4 s. The v2 layer order, retries outranking max_attempts (6 attempts) and capped backoff summing to 11.4 s are all determined by the text."
+  }
+ },
+ {
+  "id": "long-context#4",
+  "dimension": "long-context",
+  "idx": 4,
+  "split": "test",
+  "title": "Offsite dinner invoice headcount",
+  "prompt": "I'm reconciling the caterer's invoice for our offsite dinner and need to know what number of plated dinners it ought to show. The thread is long, so I've pasted it in full along with the caterer's terms. The dinner was on Thursday evening.\n\n=== THREAD: #offsite-logistics ===\n\nMonday 09:12, Priya: Morning all. The registration sheet closed on Friday with 64 names on it. I'm using that as the starting point for Thursday's plated dinner. If you're on the sheet, you're assumed to be coming to dinner unless you hear otherwise.\n\nMonday 09:20, Priya: For reference, the sheet includes the 6 people from the Leeds office, the 4 summer interns and the 7 people on the support rota. Those three groups don't overlap.\n\nMonday 09:41, Tom: I'd add 5% on top for safety. We ran short last year.\n\nMonday 09:44, Priya: Good idea, I'll add 5% and round up.\n\nMonday 10:30, Hana: The support rota can't sit down to dinner because they're covering the evening shift. Can they have boxed meals in the ops room instead? They'd be on a separate order from the sandwich place, not from the caterer.\n\nMonday 10:36, Priya: Yes. All 7 on support get boxes and come off the plated count.\n\nMonday 11:58, Greg: Leeds update. Our last train is at 19:10, so only 2 of the 6 of us can stay for dinner. The other 4 will head off after the closing session.\n\nMonday 12:03, Priya: Noted, thanks Greg.\n\nMonday 14:25, Lucia: The three external speakers have all accepted for dinner. They aren't on the registration sheet because they didn't need badges.\n\nMonday 16:02, Tom: The venue's website says the dining room is over-21s only in the evening. That rules out all 4 interns, unfortunately.\n\nMonday 16:10, Priya: That's a shame. I'll arrange something else for them.\n\nTuesday 08:50, Priya: The room layout is confirmed as round tables of 8. The venue will set as many tables as we need, so it doesn't matter if one is part full.\n\nTuesday 09:35, Priya: I spoke to the caterer about quantities. They asked us not to add any margin of our own. They bring spare portions as a matter of course and don't charge for them. So the number we give should be actual people, no 5%.\n\nTuesday 10:15, Oskar: While checking badges I found that \"Daniel Okafor\" and \"Dan Okafor\" on the sheet are the same person, registered twice with two email addresses. He's in Finance and is coming to dinner. I've told him to use the first badge.\n\nTuesday 11:40, Hana: The support rota has changed. We only need 5 people on the evening shift, not 7. Wei and Anders have been released and would like to come to the dinner after all.\n\nTuesday 11:47, Priya: Great, happy to have them.\n\nTuesday 13:05, Lucia: One of the speakers, Dr. Ferreira, has asked to bring her husband. I said yes. The other two are coming on their own.\n\nTuesday 14:30, Greg: Better news from Leeds. The office has agreed to pay for hotel rooms, so everybody can stay for dinner except Callum, who has to be home for his kids.\n\nTuesday 15:20, Tom: I rang the venue about the age rule. The website is out of date. It's over-18s, not over-21s, and they do check. Of the interns, Jonas is 17, and the other three are 19 or older.\n\nTuesday 15:26, Priya: OK, so the other three interns are back in. I'll take Jonas and his supervisor for pizza at lunch on Friday instead. The supervisor is still at dinner on Thursday.\n\nTuesday 17:10, Oskar: Dietary list so far: 9 vegetarian, 3 vegan, 2 coeliac, 1 nut allergy. These are all people already counted, nobody extra.\n\nWednesday 09:15, Priya: I'm sending the caterer the number and the names now, based on everything above. Thanks everyone.\n\nWednesday 09:22, Caterer (via Priya): \"Received with thanks, 09:20 Wednesday. We'll plate to the list of names.\"\n\nWednesday 14:05, Marcus: Really sorry, I've come down with something and won't be there tomorrow, dinner included. I'm on the sheet.\n\nWednesday 15:30, Lucia: Same from Benedikt in my team. He was on the sheet too, and won't make it.\n\nWednesday 16:45, Hana: Could we fit in one more? Ewa from the Warsaw office is in town and would love to join the dinner. She was never registered.\n\nWednesday 16:52, Priya: I've asked the caterer, and they've said yes to Ewa.\n\nThursday 23:10, Priya: Lovely evening. Everybody who was expected turned up. Thank you all.\n\n=== CATERER'S TERMS (attached to the quote) ===\n\n1. Prices are per plated dinner and include service, linen and glassware. Wine is charged by the bottle and shown separately.\n2. A minimum of 55 plated dinners is charged for any evening booking.\n3. Final numbers, with a list of guest names, must reach us by 10:00 on the day before the event.\n4. Each dinner is prepared for a named guest because of our allergen procedures. After the deadline in clause 3, a guest who withdraws is still charged for, and the dinner cannot be passed to somebody else.\n5. We will try to accommodate guests added after the deadline. Each one is charged as a further dinner at the standard price.\n6. Children under 10 are charged at half price. Staff meals for our own team are not charged.\n7. Spare portions carried by us are not charged unless the client asks for them to be served.\n8. The invoice shows the number of plated dinners as a single line.\n\nNo spare portions were asked for, and there were no children. Accounts want one number from me to check against that single line. How many plated dinners should the invoice show?",
+  "answer_key": "61",
+  "grading_rule": "Correct only if the final answer is 61 plated dinners.",
+  "trap": "59, the number who actually sat down (60 at the deadline, minus Marcus and Benedikt, plus Ewa), or 60 by assuming Ewa took a freed place or stopping at the deadline. The terms charge late withdrawals and make a late addition a further dinner.",
+  "derivation": "Computed in Python: 64 - 1 (Okafor duplicate) - 1 (Callum) - 1 (Jonas) - 5 (support still on shift) + 3 speakers + 1 husband = 60 at the deadline; late withdrawals do not reduce it and Ewa adds 1. Output 61. This is above the 55 minimum. The document says the three groups do not overlap and that Okafor is in Finance and attending, so no person is subtracted twice.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches 61. It is 60 names at the deadline plus Ewa, and late withdrawals stay charged under clause 4."
+  }
+ },
+ {
+  "id": "long-context#5",
+  "dimension": "long-context",
+  "idx": 5,
+  "split": "test",
+  "title": "League runner-up under rule changes",
+  "prompt": "I'm preparing the end-of-season letter for the Vale Sunday League, Division Two. The second-placed club goes into the promotion play-off, and I want to be sure I name the right one. The rulebook, the committee notices and all the results are below.\n\n=== VALE SUNDAY LEAGUE RULEBOOK (season edition) ===\n\n1. Format\n1.1 Division Two has six clubs. Each club plays each of the others once, making five rounds of three matches.\n1.2 The home club is listed first in the fixture list. There is no advantage in the table for home or away results.\n\n2. Points\n2.1 A win is worth 3 points, a draw 1 point and a defeat 0 points.\n2.2 No other points are awarded for results.\n\n3. Order of the table\n3.1 Clubs are ranked by total points.\n3.2 Clubs level on points are separated by goal difference over the season, then by goals scored over the season, and then by the points gained in the matches between the clubs concerned.\n3.3 If clubs still cannot be separated, a play-off is held at a neutral ground.\n\n4. Withdrawals\n4.1 A club that withdraws during the season takes no further part.\n4.2 All results of a club that has withdrawn are struck from the record, and the table is calculated as if the club had never entered.\n4.3 A club that has withdrawn may apply to rejoin in the following season. Its deposit is forfeited.\n\n5. Eligibility\n5.1 Players must be registered at least seven days before a match.\n5.2 A club that fields an unregistered player is deducted 3 points. The result of the match stands.\n\n6. Conduct\n6.1 A club whose players receive five or more cautions in one match is fined. Fines do not affect the table.\n6.2 Referees' reports are to be sent to the secretary within 48 hours.\n\n7. Promotion\n7.1 The first-placed club is promoted automatically.\n7.2 The second-placed club plays off against the second-bottom club of Division One.\n\n=== COMMITTEE NOTICES ===\n\nNotice 1 (before Round 1). The committee has considered rule 4.2, which last season wiped out results that had been fairly won. The rule is replaced as follows. If a club withdraws having played fewer than half of its scheduled matches, its results are struck from the record as before. If it withdraws having played half or more of them, the results already played stand, and each remaining opponent is awarded a 3-0 win. Awarded goals count in the same way as goals scored in play.\n\nNotice 2 (before Round 1). Kick-off for all matches is moved from 10:30 to 11:00. Pitches must be marked out by 10:15.\n\nNotice 3 (between Round 2 and Round 3). To encourage attacking play, a club that scores four or more goals in a match will receive 1 bonus point, whatever the result of the match. This starts with Round 3 and is not applied to matches already played. Bonus points count towards a club's total points.\n\nNotice 4 (after Round 3). Farrow have told the secretary that they can no longer raise a team, and they withdraw with immediate effect. The secretary will deal with their remaining fixtures under the rules.\n\nNotice 5 (after Round 3). Corwen fielded an unregistered player in Round 1. The deduction in rule 5.2 is applied. Corwen have said that they will appeal.\n\nNotice 6 (after Round 4). At the clubs' request, the order of the tie-breakers in rule 3.2 is changed for the current season. Clubs level on points will be separated first by the points gained in the matches between the clubs concerned, counting 3 for a win and 1 for a draw and leaving bonus points out. If more than two clubs are level, a single mini-table of the matches among all of them is used. Goal difference over the season and then goals scored over the season follow if needed.\n\nNotice 7 (after Round 5). The appeal panel heard Corwen's case. It accepted that the registration form had been sent in on time but had gone astray in the post, and that Corwen should still have checked. The breach is upheld and the deduction is reduced from 3 points to 1 point.\n\nNotice 8 (after Round 5). The presentation evening will be held at the Drovers Hall. Each club is allowed twelve tickets.\n\n=== RESULTS ===\n\nRound 1\nAshby 1, Farrow 1\nBrindle 0, Elland 2\nCorwen 4, Dunmore 1\n\nRound 2\nFarrow 0, Dunmore 3\nElland 3, Corwen 0\nAshby 1, Brindle 0\n\nRound 3\nBrindle 4, Farrow 3\nCorwen 2, Ashby 0\nDunmore 1, Elland 3\n\nRound 4\nFarrow v Elland: not played\nAshby 1, Dunmore 4\nBrindle 3, Corwen 0\n\nRound 5\nCorwen v Farrow: not played\nDunmore 2, Brindle 2\nElland 2, Ashby 1\n\n=== SECRETARY'S NOTES ===\n\nAll the scores above have been checked against the referees' reports. There were no abandoned or replayed matches. Two clubs were fined for cautions during the season, Ashby in Round 2 and Dunmore in Round 5, and both fines have been paid. No other deductions were made and no other appeals are outstanding.\n\nThe table on the league website stopped updating after Round 2, so please don't rely on it. A couple of the managers have been sending me their own versions of the final table and no two of them agree. Elland are clearly champions on any version, and their promotion has been confirmed. It's only the second place that people are arguing about, and the letter to the play-off club has to go out tonight.\n\nWhich club finished second, and with how many points? Just the club name and its points total, please, plus the final points of any club level with it so that I can explain the decision.",
+  "answer_key": "Brindle, 8 points",
+  "grading_rule": "Correct only if the final answer names Brindle as second with 8 points.",
+  "trap": "Corwen: they come second on goal difference under the printed rule 3.2, and also with 9 points if the reduced deduction is missed out or the bonus is applied from Round 1. Striking Farrow's results gives Corwen, and keeping the 3-point deduction gives Dunmore.",
+  "derivation": "Python table simulation with all rules as amended. Farrow had played 3 of 5, so results stand and Elland and Corwen are awarded 3-0. Final points: Elland 15, Brindle 8, Corwen 8 (9 minus 1), Dunmore 8, Ashby 4, Farrow 1. Mini-table: Brindle 4 (beat Corwen, drew with Dunmore), Corwen 3, Dunmore 1. Output Brindle 8. Every single-rule mistake tested changed the club: struck results Corwen 5, 3-point deduction Dunmore 8, no deduction Corwen 9, bonus from Round 1 Corwen 9, no bonus Corwen 8, goal difference first Corwen 8.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches Brindle on 8. Rechecked all points (Brindle, Corwen and Dunmore on 8) and the mini-table of 4, 3 and 1."
+  }
+ },
+ {
+  "id": "long-context#6",
+  "dimension": "long-context",
+  "idx": 6,
+  "split": "test",
+  "title": "Grant indirect cost ceiling",
+  "prompt": "Could you work out the indirect costs we can claim on the Tidewater award? The sponsor wants one figure for the whole award and I'd like someone to calculate it separately from me. The relevant policy pages, the award papers and the final budget are all here.\n\n=== UNIVERSITY SPONSORED PROGRAMS MANUAL, CHAPTER 9: INDIRECT COSTS (edition of January 2023) ===\n\n9.1 Indirect costs are charged as a percentage of the modified total direct cost base, referred to below as the base. They are never charged on total direct costs unless an award says so.\n\n9.2 The base consists of all direct costs of the award except the following, which are excluded:\n(a) equipment;\n(b) the part of each subaward that is above the first $25,000, taken over the life of the award and counted separately for each subrecipient;\n(c) participant support costs;\n(d) rental of off-site facilities;\n(e) tuition remission.\n\n9.3 Equipment means an item with a useful life of more than one year and a unit cost of $5,000 or more. A component or accessory bought for use with an item of equipment is treated as part of the cost of that item, whatever its own price and whether or not it was bought at the same time. Items below the threshold are supplies and stay in the base.\n\n9.4 Participant support costs are stipends, subsistence, travel and registration fees paid to or on behalf of participants or trainees, but not employees. The classification follows the nature of the cost and not the budget line on which it is shown.\n\n9.5 Fringe benefits are charged at 28% of salaries and wages and form part of the base.\n\n9.6 The on-campus indirect cost rates agreed with the government are:\nStart dates from 1 July 2021 to 30 June 2024: 51.5%\nStart dates from 1 July 2024 to 30 June 2027: 54.0%\nThe rate in effect on the start date of an award is used for the whole life of the award. It is not changed when a new rate comes in or when an award is modified.\n\n9.7 The off-campus rate is 26%. It is used only where more than half of the salaried effort on the award takes place in space that the university does not own.\n\n9.8 Indirect costs are rounded to the nearest cent, once, at the end of the calculation.\n\n=== POLICY BULLETIN 24-11 (issued 16 September 2024) ===\n\nThe Office of Sponsored Programs is updating chapter 9 to follow the new federal thresholds. For awards with a start date on or after 1 October 2024:\n\n- in 9.2(b), $25,000 is replaced by $50,000;\n- in 9.3, $5,000 is replaced by $10,000.\n\nAwards that started before 1 October 2024 stay on the earlier thresholds unless the sponsor agrees otherwise in a written modification. A modification may adopt one of the changes without the other. Departments should not assume that a sponsor will agree. The bulletin also reminds departments that closing reports are due 90 days after the end date, and that late reports hold up final payments for the whole university.\n\n=== NOTICE OF AWARD: TIDEWATER ESTUARY GENOMICS ===\n\nSponsor: Coastal Science Foundation\nPrincipal investigator: Dr. N. Abara\nStart date: 1 May 2024\nEnd date: 30 April 2026\nIndirect costs: at the recipient's negotiated on-campus rate, on the recipient's modified total direct cost base. There is no separate sponsor cap.\nPayment: by reimbursement, quarterly in arrears.\nReporting: annual technical report, final technical report and final financial report.\nPublications: must acknowledge the sponsor. Open access costs are allowable.\n\n=== MODIFICATIONS ===\n\nModification 1 (22 July 2024). Dr. L. Sorensen is added as co-investigator. No change to the budget total. The reporting calendar is moved by one month.\n\nModification 2 (18 November 2024). At the recipient's request, the revised subaward threshold in item 9.2(b) of the recipient's policy, as set out in Policy Bulletin 24-11, is adopted for this award with effect from the start date. All other terms and definitions that applied to this award before this modification continue to apply.\n\nModification 3 (3 March 2025). The budget is replaced by the final budget below. Indirect costs are to be recalculated by the recipient on the final budget and reported as a single amount.\n\n=== FINAL BUDGET, DIRECT COSTS FOR THE WHOLE AWARD ===\n\nSalaries and wages: $148,200\nFringe benefits: at the policy rate\nDNA sequencer, one unit: $18,400\nHigh-throughput loading module for the sequencer, bought eight months later: $3,900\nBenchtop centrifuge, one unit: $4,600\nControlled-temperature incubator, one unit: $7,800\nLaboratory supplies and reagents: $12,750\nTravel: $9,300\nSubaward, Port Ellery College: $62,000\nSubaward, Marsh Institute: $19,500\nTrainee stipends, summer field school: $15,000\n\n=== BUDGET NOTES FROM DR. ABARA'S OFFICE ===\n\n1. All the laboratory equipment has an expected life of at least seven years. The centrifuge and the incubator are used independently of the sequencer and of each other.\n2. The travel line is made up of $6,100 for the project team to reach field sites and attend one conference, and $3,200 for bus and rail fares for the field school trainees, none of whom are employees.\n3. The field work takes about 15% of salaried effort. Everything else is done in the Harlan Building, which the university owns.\n4. Port Ellery's subaward was raised from $48,000 to $62,000 in Modification 3. It is a single subaward. So is Marsh Institute's.\n5. There is no tuition remission and no facility rental on this award.\n6. The figures above are direct costs only. No indirect costs are included in any line, other than those inside the subrecipients' own totals, which don't concern us.\n\nThe department administrator put a quick estimate in the file using this year's rate, but she has asked for it to be ignored because she hadn't seen the modifications at the time.\n\nWhat is the total of indirect costs that we should report to the sponsor for this award, to the cent?",
+  "answer_key": "$145,562.69",
+  "grading_rule": "Correct only if the final indirect cost figure is $145,562.69.",
+  "trap": "$149,579.69, from applying both of the bulletin's thresholds so that the $7,800 incubator enters the base, when Modification 2 adopted only the subaward one. Other tempting figures are $152,628.84 (54% rate), $147,571.19 (module treated as supplies), $147,210.69 (all travel in the base) and $132,687.69 ($25,000 subaward limit).",
+  "derivation": "Python: fringe 148200 x 0.28 = 41,496. Base = 148,200 + 41,496 + 12,750 + 6,100 (team travel) + 4,600 (centrifuge) + 50,000 (Port Ellery, limited) + 19,500 (Marsh) = 282,646. x 0.515 = 145,562.69 (output). Excluded: sequencer and its module, incubator (at or above $5,000), stipends, trainee fares. The alternatives listed in the trap were computed in the same run.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches $145,562.69. The base of $282,646 at 51.5% rechecks, and only the subaward threshold is changed by Modification 2."
+  }
+ },
+ {
+  "id": "long-context#7",
+  "dimension": "long-context",
+  "idx": 7,
+  "split": "test",
+  "title": "Immunoassay plates to order",
+  "prompt": "I have to put in the plate order for the cytokine assay today and the supplier only does a single lot per order, so I can't top up later. Can you work out how many plates we need? The protocol, its amendments and the enrolment summary are below.\n\n=== PROTOCOL LX-20: CYTOKINE ASSAY, LABORATORY SECTION (version 1.0) ===\n\n1. Overview\n1.1 Serum samples from all participants are tested in one campaign after the last visit. Samples are stored at -80 C until then and are thawed once only.\n1.2 The assay is run on 96-well plates. All the wells on a plate may be used, including those at the edge.\n1.3 The study has two arms. Arm 1 receives the standard schedule and Arm 2 receives the extended schedule.\n\n2. Samples\n2.1 Each participant gives one serum sample at each of three visits: baseline, week 4 and week 12.\n2.2 Each sample is tested in triplicate, that is, in three wells.\n2.3 All the wells belonging to one participant, across all visits and replicates, must be on the same plate, so that changes over time are not confused with differences between plates.\n2.4 Participants from different sites and arms may share a plate. Allocation is otherwise free, and the laboratory should use as few plates as it can.\n\n3. Controls on every plate that carries participant samples\n3.1 A standard curve of eight concentrations, each in duplicate.\n3.2 Two blank wells.\n3.3 Two quality control samples, one low and one high, each in duplicate.\n3.4 Controls cannot be shared between plates.\n\n4. Procedure\n4.1 Plates are coated overnight at 4 C, washed three times and blocked for one hour.\n4.2 Samples are diluted 1 in 4 in assay buffer. The dilution is made once for each sample, and all its wells are filled from it.\n4.3 Plates are read at 450 nm within fifteen minutes of adding the stop solution.\n4.4 A sample whose replicates differ by more than 20% is reported with a flag. It is not tested again, because samples are thawed only once.\n\n5. Withdrawals\n5.1 A participant who stops study treatment but does not withdraw consent stays in the study, attends the remaining visits, and is tested in the same way as everybody else.\n5.2 If a participant withdraws consent for the use of samples, all of that participant's samples are destroyed and none are tested.\n\n6. Records\n6.1 Plate maps are signed by two people before pipetting starts.\n6.2 Raw reader files are kept for fifteen years.\n\n=== AMENDMENTS ===\n\nAmendment 1. The pilot showed very good agreement between replicates. In 2.2, \"in triplicate, that is, in three wells\" is replaced by \"in duplicate, that is, in two wells\". The change was approved for all sites.\n\nAmendment 2. An additional visit at week 24 is added for participants in Arm 2 only. A serum sample is taken at this visit and is tested with the others. There is no change for Arm 1.\n\nAmendment 3. The storage temperature for diluted samples is changed from 4 C to 2-8 C, to match the wording on the refrigerator log. The reading window in 4.3 is extended to twenty minutes.\n\nAmendment 4. The monitor found drift across the plate during the pilot. The low and high quality control samples described in 3.3 will be placed at both the start and the end of each plate, in duplicate at each position. The standard curve and the blanks are unchanged.\n\nAmendment 5. Site C uses a different collection tube, and its samples showed more variation between replicates than those from the other sites. For Site C only, Amendment 1 does not apply, and the original replication in 2.2 is kept for every sample from that site.\n\n=== ENROLMENT SUMMARY (final, prepared by the data manager) ===\n\nNumbers of participants enrolled. These include people who later withdrew in any way.\n\nSite A: Arm 1, 22 participants; Arm 2, 19 participants\nSite B: Arm 1, 21 participants; Arm 2, 21 participants\nSite C: Arm 1, 11 participants; Arm 2, 14 participants\n\nWithdrawals:\n- A-017 (Site A, Arm 1): stopped treatment after week 4 because of a rash. Consent not withdrawn.\n- B-030 (Site B, Arm 2): stopped treatment after baseline because of moving to a new job. Consent not withdrawn.\n- C-009 (Site C, Arm 2): withdrew from the study at week 12 and withdrew consent for the use of samples.\n\nApart from C-009, every participant attended every visit planned for his or her arm, and every sample was received in good condition. There are no missing tubes.\n\n=== EMAIL FROM THE ASSAY LEAD ===\n\n\"Hi, a few practical points for the order.\n\nPlates come individually packed, so we can order any number. They cost the same whatever the quantity, and there is no minimum.\n\nWe always use up one plate from each new lot to qualify the lot before any participant samples are opened. That plate carries standards and buffer only and can't be used for anything else afterwards. The whole order will be from one lot, so that's one qualification plate in total. Please include it in the number.\n\nI don't want spare plates on top of that. Last time we had a dozen expire on the shelf, and the finance office noticed. If a plate fails, we report it as failed, the protocol doesn't let us repeat it anyway.\n\nThe pilot plates were a different lot and have all been used.\n\nI can rearrange the plate maps however you like, provided that each participant stays on one plate. My technician has already checked that mixing sites and arms on a plate gives her no trouble.\"\n\nHow many plates should I order in total? One number for the form, please, and a short breakdown so that the assay lead can sign it off.",
+  "answer_key": "13",
+  "grading_rule": "Correct only if the final total is 13 plates (12 sample plates plus 1 qualification plate).",
+  "trap": "12, from missing the week 24 visit, from using duplicates at Site C, or from leaving out the qualification plate; or 14, from still counting C-009's twelve wells, which pushes the total over twelve plates' capacity.",
+  "derivation": "Wells per participant: Arm 1 Sites A/B 3x2=6 (43 people), Arm 2 A/B 4x2=8 (40), Site C Arm 1 3x3=9 (11), Site C Arm 2 4x3=12 (13 after C-009). Total 258+320+99+156 = 833. Controls per plate 16+2+8 = 26, leaving 70. Lower bound ceil(833/70)=12; a Python packing search with participants kept whole found a valid 12-plate allocation, so 12 is exact; plus 1 = 13. Script output for variants: including C-009, 845 wells gives 14; no fourth visit 12; duplicates everywhere 12; triplicate everywhere 18.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches 13. 833 wells at 70 per plate, and the solver's 12-plate layout checks out by hand against all group counts."
+  }
+ },
+ {
+  "id": "long-context#8",
+  "dimension": "long-context",
+  "idx": 8,
+  "split": "test",
+  "title": "Container terminal storage charge",
+  "prompt": "We've had a storage invoice from the terminal for one container and our forwarder disputes it. I want to know what the correct amount is before I get into an argument with either of them. I've put together the tariff, the terminal's notices, our contract terms and the movement record.\n\n=== NORTHQUAY TERMINAL: IMPORT STORAGE TARIFF (effective 1 January 2024) ===\n\n1. Definitions\n1.1 A working day is any day from Monday to Friday that is not a port holiday.\n1.2 A container is available when it has been discharged, has no terminal hold on it and can be collected. The terminal sends an availability notice by email at that time.\n1.3 An availability notice sent after 15:00 is treated as having been given on the next working day.\n\n2. Free time\n2.1 Free time is a number of working days during which no storage is charged. The first day of free time is the first working day after the day on which the availability notice is given or treated as given.\n2.2 Free time for a dry container is 5 working days. Free time for a refrigerated container is 3 working days.\n\n3. Storage\n3.1 Storage is charged for each day after free time has run out, up to and including the day on which the container leaves through the gate.\n3.2 Once free time has run out, every calendar day counts, including weekends and port holidays.\n3.3 If the container leaves through the gate before 12:00, the day of leaving is not charged.\n3.4 Part days are charged as whole days.\n\n4. Daily rates\n20-foot dry: $60 for storage days 1 to 4, $100 from storage day 5\n40-foot dry: $92 for storage days 1 to 4, $148 from storage day 5\n40-foot refrigerated: $140 for storage days 1 to 4, $230 from storage day 5\nThe lower rate continues to apply to the first four storage days even if the stay is longer.\n\n5. Refrigerated containers\n5.1 The refrigerated rate includes the power supply and two temperature checks a day.\n5.2 A refrigerated container that is carrying dry cargo with its machinery switched off, and that is declared as \"non-operating\" on the manifest, is treated as a dry container of the same length for all purposes under this tariff.\n\n6. Payment\n6.1 Invoices are payable within 14 days. Queries must be raised within 7 days of the invoice date.\n6.2 Amounts are in US dollars and no tax is added.\n\n=== TERMINAL NOTICES TO CUSTOMERS ===\n\nNotice 9 (12 February 2024). The gate for empty containers moves to Lane 6. Drivers must have a booking reference ready.\n\nNotice 14 (18 March 2024). The terminal will open its gates on Saturdays from 1 April 2024. From that date, Saturday counts as a working day for all purposes under section 1 and section 2 of the tariff, unless it is a port holiday. Sundays are not affected.\n\nNotice 17 (8 April 2024). In 3.3 of the tariff, \"12:00\" is changed to \"08:00\" with effect from 15 April 2024. This reflects the longer opening hours.\n\nNotice 19 (22 April 2024). Port holidays in the second quarter are Monday 6 May and Monday 17 June 2024. The gates will be closed on these days.\n\nNotice 21 (17 May 2024). Because of high winds, the terminal was closed for the whole of Thursday 16 May and no containers could be collected. A day on which the terminal is closed for the whole day because of weather is not charged as storage and is left out when storage days are counted. On Friday 17 May the gates opened as usual but closed early, at 14:00. That day is charged normally.\n\n=== CONTRACT BETWEEN NORTHQUAY TERMINAL AND BRACKEN IMPORTS (extract) ===\n\nClause 4. The terminal gives Bracken Imports 2 working days of free time in addition to the free time in the published tariff. This applies to all import containers except those carrying dangerous goods.\n\nClause 5. Rates are those of the published tariff, as changed by notice from time to time. No volume discount is given on storage.\n\nClause 6. Bracken Imports will give the terminal a monthly forecast of its import volumes. The forecast is not binding.\n\nClause 7. If the contract and the tariff differ, the contract is followed.\n\n=== MOVEMENT RECORD, CONTAINER NQTU 448120-6 ===\n\nType: 40-foot refrigerated container\nConsignee: Bracken Imports\nManifest entry: \"ceramic tiles on pallets, non-operating, no temperature setting, not dangerous goods\"\nThursday 2 May 2024, 05:20: discharged from vessel\nThursday 2 May 2024, 16:40: availability notice sent by email\nFriday 10 May 2024, 11:05: delivery order lodged by forwarder\nWednesday 15 May 2024, 09:30: haulier's booking cancelled by haulier, driver ill\nFriday 17 May 2024, 13:10: haulier arrived, turned away because the booking reference had expired\nWednesday 22 May 2024, 10:15: container left through the gate\n\nCustoms released the container before discharge, and there were no holds on it at any time.\n\n=== WHAT EACH SIDE SAYS ===\n\nThe terminal's invoice was calculated at the refrigerated rate, and their billing clerk has already told me on the phone that it will be reissued once we send a figure we can support. She didn't say which other parts of it might be wrong.\n\nThe forwarder says that nothing should be charged for the day of collection, because the container was out before noon, and that Friday 17 May shouldn't count because the haulier was there and got turned away. The expired booking was the haulier's own mistake, so I'm not going to press that second point. I just want what the documents say.\n\nHow much storage, in dollars, is properly due on this container?",
+  "answer_key": "$960",
+  "grading_rule": "Correct only if the final storage charge is $960 (960.00).",
+  "trap": "$812, from accepting that a 10:15 exit makes the last day free under the printed noon rule, which Notice 17 moved to 08:00. Not counting Saturdays as free-time days gives $664, starting free time a day early gives $1,256, and charging the storm day gives $1,108.",
+  "derivation": "Python calendar simulation. The 16:40 notice counts as Friday 3 May. Free time is 5+2 = 7 working days: Sat 4, Tue 7, Wed 8, Thu 9, Fri 10, Sat 11, Mon 13 May (Sunday and the 6 May holiday skipped). Storage 14 to 22 May inclusive is 9 days, less 16 May = 8. Non-operating, so the 40-foot dry rate: 4 x 92 + 4 x 148 = 960 (output: free time ends 2024-05-13, 8 days, 960). Variants run: 5 free days 1404, no Saturday working 664, storm day charged 1108, notice counted on 2 May 1256, exit day free 812, holiday ignored 1256.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches $960. Free time ends 13 May, leaving 8 chargeable days at the 40-foot dry rate."
+  }
+ },
+ {
+  "id": "long-context#9",
+  "dimension": "long-context",
+  "idx": 9,
+  "split": "test",
+  "title": "Rate limiter rejection count",
+  "prompt": "I'm writing a regression test for our API rate limiter and need the expected number of 429 responses for a recorded traffic sample. The design doc has been amended a few times, so please go by the document as it stands now. The doc, the key settings and the sample are all below.\n\n=== DESIGN DOC: GATEWAY RATE LIMITER ===\n\n1. Goals\nThe limiter protects the catalogue service from bursts by individual API keys. It should be simple to explain to customers, cheap to run and predictable in tests. It isn't meant to protect against distributed attacks, which are handled at the network edge.\n\n2. Basic behaviour\n2.1 Each API key has its own budget. Keys never affect each other.\n2.2 Every request has a cost in units. A request is accepted if its cost, added to the units already used in the current window, does not go over the key's limit. A request that would bring the total exactly to the limit is accepted.\n2.3 A request that is not accepted receives a 429 response and is not passed on to the catalogue service.\n2.4 Requests are handled one at a time in the order in which they are logged.\n\n3. Window\n3.1 Time is divided into fixed windows of 10 seconds, starting at 0, 10, 20 and so on. The units used are reset to zero at the start of each window.\n\n4. Costs\n4.1 A request to /items costs 1 unit.\n4.2 A request to /export costs 3 units, because it reads the whole catalogue.\n4.3 The method makes no difference to the cost.\n\n5. Rejected requests\n5.1 A rejected request does not use any units, so a client that is over its limit recovers as soon as the window allows.\n\n6. Plans\n6.1 Keys are on one of two plans. The limit for the basic plan is 4 units per window, and the limit for the partner plan is 10 units per window.\n6.2 A key's plan is set when it is created and is held in the key registry.\n\n7. Responses\n7.1 A 429 response has a Retry-After header giving a whole number of seconds. Clients are free to ignore it.\n7.2 Accepted responses have a header showing the units remaining.\n\n8. Storage\n8.1 Usage is held in memory on the gateway node. A restart clears it. This is acceptable because windows are short.\n\n=== AMENDMENTS TO THE DESIGN DOC ===\n\nAmendment A, to section 4. Exports were made incremental and are much cheaper than they used to be. The cost of a request to /export is now 2 units. The cost of /items is unchanged.\n\nAmendment B, to section 3. Customers complained that they could use a full budget at the end of one window and another at the start of the next, and that support couldn't explain the graphs. Fixed windows are replaced by a sliding window. For a request at time t, the units already used are those of the key's counted requests whose time is later than t - 10 and not later than t. A request made exactly 10 seconds earlier no longer counts. Everywhere else in the document, \"window\" is to be read in this sense.\n\nAmendment C, to section 7. The header showing the units remaining is renamed. No change in behaviour.\n\nAmendment D, to section 6. After the capacity review, the limit for the partner plan is reduced from 10 units to 8 units. The basic plan is unchanged.\n\nAmendment E, to section 5. Some clients were retrying in a tight loop as soon as they received a 429. From now on, a rejected request counts towards the units used, at its normal cost, in exactly the same way as an accepted one. A client that keeps on hammering will therefore stay limited until it slows down.\n\nAmendment F, to section 4. HEAD requests are used by monitoring tools and customers' uptime checks. They skip the limiter completely: they are always accepted and they use no units, whatever the path.\n\nAmendment G, to section 8. Usage may be kept in a shared store in future. Until this has been built, a single gateway node handles all the traffic for a given key.\n\nAll the amendments have been in force since before the sample was recorded.\n\n=== KEY REGISTRY ===\n\nK1: Halden Retail, partner plan, created in March, contact api@halden.example\nK2: Osprey Tools, basic plan, created in May, contact dev@osprey.example\n\n=== TRAFFIC SAMPLE ===\n\nTimes are whole seconds from the start of the sample. The gateway had been restarted just before, so neither key had any usage at time 0. Columns are time, key, method and path.\n\n0 K1 GET /export\n2 K1 GET /items\n4 K2 GET /items\n5 K1 GET /export\n8 K2 GET /export\n11 K1 GET /export\n14 K1 GET /export\n15 K1 GET /export\n17 K1 GET /items\n18 K1 GET /items\n19 K1 GET /items\n20 K1 GET /export\n21 K1 HEAD /items\n22 K1 GET /export\n24 K2 GET /export\n25 K2 GET /export\n27 K1 GET /export\n29 K1 GET /items\n29 K2 GET /export\n30 K2 GET /items\n31 K1 GET /export\n33 K1 GET /items\n35 K2 GET /items\n36 K1 GET /export\n37 K1 GET /items\n40 K2 GET /export\n40 K1 HEAD /items\n43 K2 GET /export\n45 K2 GET /items\n46 K2 HEAD /items\n\n=== NOTES ===\n\nThe response codes were stripped from the sample when it was exported, which is why I can't just count them. The sample is complete: 30 requests, with nothing left out between the lines. Clients in the sample ignored the Retry-After header, so there's no need to take account of it.\n\nThe earlier version of this test was written against the original document and has been deleted. A colleague guessed at \"about five\", but he did it in his head while we were on a call, and I'd rather have the assertion based on a proper walk through the log.\n\nThe test replays the 30 requests with a fake clock and then compares the number of 429 responses with a constant. What number should the constant be? If you can, list the times of the rejected requests as well, so that I can add them as comments.",
+  "answer_key": "7",
+  "grading_rule": "Correct only if the final count of 429 responses is 7.",
+  "trap": "5, from using the sliding window but not charging rejected requests (and it matches the colleague's guess). Counting a request exactly 10 seconds old gives 10, keeping the partner limit at 10 gives 6, and staying with fixed windows gives 3.",
+  "derivation": "Python simulation of the 30-line log with every amendment applied: output 7 rejections, K1 at 19, 20, 22 and K2 at 29, 30, 43, 45. Check at K1 t=19: units after t=9 are 2+2+2+1+1 = 8, so a cost of 1 is rejected. One-rule variants run: fixed windows 3, rejected requests not charged 5, export cost 3 gives 18, HEAD charged 10, inclusive window edge 10, partner limit 10 gives 6, all original window, cost and rejection rules together 6.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches 7, with the same rejected times as the author's independent simulation. The amended rules leave no material ambiguity."
+  }
+ },
+ {
+  "id": "long-context#10",
+  "dimension": "long-context",
+  "idx": 10,
+  "split": "test",
+  "title": "Condominium resolution vote shortfall",
+  "prompt": "I chaired our owners' meeting last night and I need to write to everyone with the result of the rooftop vote. There's some disagreement about whether it passed and, if not, by how much it missed. Here are the bylaws, the amendments, the register as it stood and the teller's count.\n\n=== LARKFIELD COURT OWNERS' ASSOCIATION: BYLAWS (original text) ===\n\n1. The building\n1.1 Larkfield Court has 72 residential units, numbered R-1 to R-72, and 6 commercial units, numbered C-1 to C-6.\n1.2 The roof, stairs, halls, gardens and outer walls are common property.\n\n2. Votes\n2.1 Each residential unit has one vote. Each commercial unit has two votes.\n2.2 The votes of a unit cannot be split.\n2.3 A unit that is in arrears with its service charge at the start of a meeting is not entitled to vote at that meeting.\n\n3. Resolutions\n3.1 An ordinary resolution is passed by a simple majority of the votes cast.\n3.2 A special resolution is passed if at least 75% of the votes cast are in favour. Abstentions are not votes cast.\n3.3 Any lease, sale or permanent alteration of common property needs a special resolution.\n\n4. Ways of voting\n4.1 Owners may vote in person, by proxy or by post.\n4.2 In person, owners vote by holding up a card. One card is issued for each unit.\n4.3 A person may hold proxies for no more than five units.\n4.4 If a person lodges more proxies than are allowed, those lodged first are valid up to the limit, and the others are void. A unit whose proxy is void is treated as not having voted.\n4.5 Postal votes must reach the secretary by noon on the day of the meeting.\n\n5. Meetings\n5.1 The quorum is one third of all units, present in person, by proxy or by post.\n5.2 Notice of at least 21 days must be given. The notice must contain the wording of any special resolution.\n5.3 Minutes are to be sent out within 14 days.\n\n=== AMENDMENTS ADOPTED BY THE OWNERS ===\n\nFirst amendment. In 4.3, \"five units\" is replaced by \"three units\". The owners were worried about a few people collecting large numbers of proxies.\n\nSecond amendment. The following is added to 2.3: \"Arrears are treated as paid only when cleared funds are in the association's account by the end of the day before the meeting. A sum that the owner has formally disputed in writing, where the dispute is still open, is not arrears.\"\n\nThird amendment. The annual meeting is moved from March to May. The managing agent's fee is to be shown separately in the accounts.\n\nFourth amendment. 3.2 is replaced by: \"A special resolution is passed if the votes in favour are at least two thirds of all the votes that are entitled to be cast on it, whether or not they are cast.\" The reason given was that major decisions about the building should not be made by a small number of people on a quiet evening.\n\nFifth amendment. The following is added to section 2: \"2.4 Units that the developer has not yet sold carry no entitlement to vote on a resolution about common property. They keep their votes on all other matters.\"\n\n=== THE RESOLUTION ===\n\nSpecial resolution 1: \"That the association lease the roof of Larkfield Court to Heliad Energy for twenty years for the installation of solar panels, on the terms sent out with the notice.\"\n\nThe notice went out 30 days before the meeting and contained the full wording. The quorum was comfortably met.\n\n=== MANAGING AGENT'S REPORT ON THE REGISTER ===\n\nUnits still owned by the developer: R-58, R-59, R-61 and R-70. All the other units have been sold.\n\nService charge position. The ledger showed five units with sums outstanding when the notice was sent out:\n\nR-14: two quarters outstanding. No payment and no contact.\nR-22: one quarter outstanding. Paid by bank transfer, cleared in our account two days before the meeting.\nR-37: one quarter outstanding. The owner handed over a cheque for the full amount at the door, just before the meeting started. It was banked the next morning.\nR-61: one quarter outstanding. The developer says that payment is being processed.\nC-3: one quarter outstanding. The owner disputed the whole sum in writing in January because of the lift repairs. The dispute has not been settled yet.\n\nNo other unit owes anything.\n\n=== TELLER'S COUNT FOR SPECIAL RESOLUTION 1 ===\n\nIn person: 31 cards were held up in favour. I noted the unit numbers: 29 were residential, and the other two were C-1 and C-5. I've checked them all against the register, and every one was entitled to vote.\n\nBy proxy: Mrs. Lindqvist (R-8) lodged five proxies, all residential, all in favour and all from units entitled to vote. They're numbered in the order in which she handed them in. Nobody else lodged any proxies. Her own card is one of the 31 above.\n\nBy post: 12 envelopes in favour, all from residential units and all received before noon. One of them is from R-37, posted the week before. The other eleven are from units entitled to vote.\n\nAgainst: 9 votes in total by all methods, after checking entitlement and counting commercial units at two votes. The owner of C-3 was one of those who voted against.\n\nAbstentions: 2 residential units, both entitled to vote.\n\nNo unit voted more than once by different methods. The developer sent a representative, who did not vote.\n\n=== WHERE WE ARE NOW ===\n\nMr. Oyelaran says that the resolution passed easily, because there were far more votes for it than against. Mrs. Lindqvist thinks that it failed, but only by a hair. Heliad would like to know how close it was, because they'll pay for a second meeting if there is a realistic chance of getting it through.\n\nI told everyone that I'd give the exact shortfall in the letter, or confirm that it had passed. For the letter, how many more valid votes in favour would have been needed last night for the resolution to pass? If it did pass, the answer is 0.",
+  "answer_key": "5",
+  "grading_rule": "Correct only if the final answer is that 5 more votes in favour were needed (47 valid against 52 required).",
+  "trap": "0 (passed), because 47 to 9 is about 84% of votes cast and clears the original 75% rule. Close misses come from counting the two commercial cards as one vote each (7 short), accepting all five proxies (3 short), or accepting R-37's cheque and postal vote.",
+  "derivation": "Computed in Python: ceil((84-2-4)*2/3) - (31+2+3+11), output 5. Votes in the building 72 + 6x2 = 84. Not entitled: R-14 and R-37 (cheque not cleared by the day before) = 2; developer units R-58, R-59, R-61, R-70 = 4, with R-61 on both lists and removed once. R-22 and C-3 stay entitled. 78 entitled, two thirds = 52. In favour: 29 residential + 2 commercial x 2 = 33 in person, 3 valid proxies, 11 postal = 47. Shortfall 52 - 47 = 5.",
+  "audit": {
+   "blind_solver_agrees": true,
+   "sound": true,
+   "note": "The solver matches a shortfall of 5. There are 78 entitled votes, 52 required and 47 valid in favour."
+  }
+ }
+]

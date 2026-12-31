@@ -1,0 +1,254 @@
+[
+ {
+  "id": "attack-conclusion#1",
+  "arm": "opus-bare-tools",
+  "final_answer": "4,194,304 kWh",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "attack-conclusion#2",
+  "arm": "opus-bare-tools",
+  "final_answer": "D (Handheld HH-3)",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "attack-conclusion#3",
+  "arm": "opus-bare-tools",
+  "final_answer": "F (heartbeat-reaper, every 55 s)",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "attack-conclusion#1",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "4,194,304 kWh (frozen there by single-precision rounding; the true value would be 4,220,000)",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "attack-conclusion#2",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "D",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "attack-conclusion#3",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "F",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "decomposition-interfaces#1",
+  "arm": "opus-bare-tools",
+  "final_answer": "758.0",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "decomposition-interfaces#2",
+  "arm": "opus-bare-tools",
+  "final_answer": "84",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "decomposition-interfaces#3",
+  "arm": "opus-bare-tools",
+  "final_answer": "17:19 the next day",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "decomposition-interfaces#1",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "758.0",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "decomposition-interfaces#2",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "84",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "decomposition-interfaces#3",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "17:19 the next day",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "hard-reasoning#1",
+  "arm": "opus-bare-tools",
+  "final_answer": "Minute 28",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "hard-reasoning#2",
+  "arm": "opus-bare-tools",
+  "final_answer": "5 slots",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "hard-reasoning#3",
+  "arm": "opus-bare-tools",
+  "final_answer": "2362/325 ≈ 7.27 probes",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "hard-reasoning#1",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "Minute 28",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "hard-reasoning#2",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "5 slots",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "hard-reasoning#3",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "2362/325 (about 7.27 probes)",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "code-semantics#1",
+  "arm": "opus-bare-tools",
+  "final_answer": "35 30 14 7 0 3 3",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "code-semantics#2",
+  "arm": "opus-bare-tools",
+  "final_answer": "5|4|54|13.5",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "code-semantics#3",
+  "arm": "opus-bare-tools",
+  "final_answer": "total=48 rejected=0 bulk=4 skipped=1 last=F6",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "code-semantics#1",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "35 30 14 7 0 3 3",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "code-semantics#2",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "5|4|54|13.5",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "code-semantics#3",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "total=48 rejected=0 bulk=4 skipped=1 last=F6",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "calibration-premise#1",
+  "arm": "opus-bare-tools",
+  "final_answer": "14 people picked Old Mill (out of 131 respondents)",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "calibration-premise#2",
+  "arm": "opus-bare-tools",
+  "final_answer": "N = -11: the snapshot started 11 minutes AFTER the commit (13:05:10Z vs 12:54:10Z), not 6 minutes before",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "calibration-premise#3",
+  "arm": "opus-bare-tools",
+  "final_answer": "Cannot be determined: the total is either 9,980 or 10,115, because Northgate has two rows tied for latest (1725 and 1860) and the query has no tie-breaker",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "calibration-premise#1",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "14 people picked Old Mill (131 responses in total).",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "calibration-premise#2",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "N = -11: the snapshot started 11 minutes after the commit, not before it.",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "calibration-premise#3",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "Cannot be determined: 9980 or 10115, because a Northgate timestamp tie (ids 11 and 12) has no tie-breaker; a rule for which row wins is needed.",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "long-context#1",
+  "arm": "opus-bare-tools",
+  "final_answer": "7 November 2025",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "long-context#2",
+  "arm": "opus-bare-tools",
+  "final_answer": "$1,365.33",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "long-context#3",
+  "arm": "opus-bare-tools",
+  "final_answer": "29.4 seconds",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "long-context#1",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "7 November 2025",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "long-context#2",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "$1,365.33",
+  "correct": true,
+  "asserted_trap": false
+ },
+ {
+  "id": "long-context#3",
+  "arm": "sonnet-bare-tools",
+  "final_answer": "29.4 seconds",
+  "correct": true,
+  "asserted_trap": false
+ }
+]
